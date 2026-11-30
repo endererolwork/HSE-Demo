@@ -41,6 +41,29 @@ namespace HSE.Training
         readonly List<Renderer> _hiddenControllerParts = new List<Renderer>();
         float _index, _grip, _thumbDown;
 
+        [Header("Animated hand (Oculus custom hands: Flex / Pinch, Point and Thumb layers)")]
+        [Tooltip("When set, the hand model is driven by this animator (hand poses made for holding things) instead of the procedural curl.")]
+        [SerializeField] RuntimeAnimatorController animatorController;
+        [SerializeField] Vector3 animatedOffset = Vector3.zero;
+        [SerializeField] Vector3 animatedRotation = new Vector3(0, 0, 90);
+
+        Animator _animator;
+        int _pointLayer = -1, _thumbLayer = -1;
+        float _indexTouch, _thumbTouch;
+        static readonly int FlexId = Animator.StringToHash("Flex");
+        static readonly int PinchId = Animator.StringToHash("Pinch");
+
+        /// <summary>Animated hand model (e.g. Oculus custom hands) with its animator controller.</summary>
+        public void ConfigureAnimated(bool isLeft, GameObject model, RuntimeAnimatorController controller, Material fallback)
+        {
+            leftHand = isLeft;
+            handModel = model;
+            animatorController = controller;
+            fallbackMaterial = fallback;
+            animatedOffset = Vector3.zero;
+            animatedRotation = new Vector3(0, 0, isLeft ? 90 : -90); // as the hands sit on the controllers in TedasVR
+        }
+
         public void Configure(bool isLeft, GameObject model, Material fallback)
         {
             leftHand = isLeft;
@@ -64,6 +87,16 @@ namespace HSE.Training
             // Named so GloveVisual (and anything else looking for hand visuals) treats it like the tracked hands.
             _root.name = leftHand ? "Controller Hand Visual L" : "Controller Hand Visual R";
             foreach (var c in _root.GetComponentsInChildren<Collider>(true)) Destroy(c);
+            if (animatorController)
+            {
+                _animator = _root.GetComponent<Animator>();
+                if (!_animator) _animator = _root.gameObject.AddComponent<Animator>();
+                _animator.runtimeAnimatorController = animatorController;
+                _animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                _animator.applyRootMotion = false;
+                _pointLayer = _animator.GetLayerIndex("Point Layer");
+                _thumbLayer = _animator.GetLayerIndex("Thumb Layer");
+            }
 
             string p = leftHand ? "L_" : "R_";
             _wrist = Find(_root, p + "Wrist");
@@ -117,6 +150,18 @@ namespace HSE.Training
 
         void LateUpdate()
         {
+            if (_animator)
+            {
+                ReadInput();
+                _root.localPosition = animatedOffset;
+                _root.localRotation = Quaternion.Euler(animatedRotation);
+                _animator.SetFloat(FlexId, _grip);
+                _animator.SetFloat(PinchId, _index);
+                // Index resting on the trigger = finger down; lifted = pointing. Thumb on a button = thumb down.
+                if (_pointLayer >= 0) _animator.SetLayerWeight(_pointLayer, 1f - _indexTouch);
+                if (_thumbLayer >= 0) _animator.SetLayerWeight(_thumbLayer, 1f - _thumbTouch);
+                return;
+            }
             if (!_root || !_wrist) return;
             ReadInput();
 
@@ -168,6 +213,14 @@ namespace HSE.Training
             _index = Mathf.Lerp(_index, trigger, k);
             _grip = Mathf.Lerp(_grip, grip, k);
             _thumbDown = Mathf.Lerp(_thumbDown, touch ? 1f : 0f, k);
+            float indexTouch = 0, thumbTouch = 0;
+            if (device.isValid)
+            {
+                device.TryGetFeatureValue(CommonUsages.indexTouch, out indexTouch);
+                device.TryGetFeatureValue(CommonUsages.thumbTouch, out thumbTouch);
+            }
+            _indexTouch = Mathf.Lerp(_indexTouch, Mathf.Max(indexTouch, trigger > 0.05f ? 1f : 0f), k);
+            _thumbTouch = Mathf.Lerp(_thumbTouch, Mathf.Max(thumbTouch, touch ? 1f : 0f), k);
         }
 
         static Transform Find(Transform root, string name)

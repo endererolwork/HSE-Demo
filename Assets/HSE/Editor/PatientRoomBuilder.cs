@@ -755,14 +755,26 @@ namespace HSE.EditorTools
             AddControllerHands(rig.transform);
         }
 
-        /// <summary>Hands instead of controller models when playing with controllers (fingers follow trigger/grip).</summary>
+        /// <summary>
+        /// Hands instead of controller models when playing with controllers. Prefers the animated Oculus custom hands
+        /// (Assets/HSE/ThirdParty/OculusHands, the same hands as TedasVR: proper grip/pinch/point poses), otherwise the
+        /// XR Hands sample hands with procedural finger curl. Also hides the template's button call-outs.
+        /// </summary>
         static void AddControllerHands(Transform rig)
         {
+            foreach (var t in rig.GetComponentsInChildren<Transform>(true))
+                if (t.name.StartsWith("Affordance Callouts")) t.gameObject.SetActive(false);
+
+            const string oculus = "Assets/HSE/ThirdParty/OculusHands/Models/";
+            var animated = new[] { AssetDatabase.LoadAssetAtPath<GameObject>(oculus + "l_hand_skeletal_lowres.fbx"), AssetDatabase.LoadAssetAtPath<GameObject>(oculus + "r_hand_skeletal_lowres.fbx") };
+            var animators = new[] { AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(oculus + "LeftHandAnimator.controller"), AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(oculus + "RightHandAnimator.controller") };
+            bool useAnimated = animated[0] && animated[1] && animators[0] && animators[1];
+
             const string dir = "Assets/Samples/XR Hands/1.8.1/HandVisualizer/Models/";
             var models = new[] { AssetDatabase.LoadAssetAtPath<GameObject>(dir + "LeftHand.fbx"), AssetDatabase.LoadAssetAtPath<GameObject>(dir + "RightHand.fbx") };
-            if (!models[0] || !models[1])
+            if (!useAnimated && (!models[0] || !models[1]))
             {
-                Debug.LogWarning("[HSE] XR Hands sample hand models not found; controllers keep their own models.");
+                Debug.LogWarning("[HSE] No hand models found; controllers keep their own models.");
                 return;
             }
             var names = new[] { "Left Controller", "Right Controller" };
@@ -772,7 +784,8 @@ namespace HSE.EditorTools
                 if (!controller) { Debug.LogWarning("[HSE] " + names[i] + " not found in the XR rig."); continue; }
                 var presence = controller.GetComponent<HSE.Training.ControllerHandPresence>();
                 if (!presence) presence = controller.gameObject.AddComponent<HSE.Training.ControllerHandPresence>();
-                presence.Configure(i == 0, models[i], M("Skin"));
+                if (useAnimated) presence.ConfigureAnimated(i == 0, animated[i], animators[i], M("Skin"));
+                else presence.Configure(i == 0, models[i], M("Skin"));
             }
         }
 

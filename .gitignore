@@ -110,3 +110,7 @@ InitTestScene*.unity*
 /Assets/HSE/ThirdParty/Patient/*
 !/Assets/HSE/ThirdParty/Patient/README.txt
 !/Assets/HSE/ThirdParty/Patient/README.txt.meta
+
+# Oculus custom hands copied from TedasVR (Oculus SDK licence): kept local, the project falls back to XR Hands.
+/Assets/HSE/ThirdParty/OculusHands/
+/Assets/HSE/ThirdParty/OculusHands.meta

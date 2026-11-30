@@ -119,6 +119,7 @@ namespace HSE.EditorTools
             var grip = new GameObject("GripAttach").transform;
             grip.SetParent(root.transform, false);
             grip.localPosition = new Vector3(0, -0.005f, -0.04f);
+            grip.localRotation = Quaternion.Euler(25, 0, 0); // screen tilted towards the trainee when held
 
             // Physics + interaction.
             var bounds = new Bounds(Vector3.zero, Vector3.zero);
