@@ -118,7 +118,8 @@ namespace HSE.EditorTools
 
             var grip = new GameObject("GripAttach").transform;
             grip.SetParent(root.transform, false);
-            grip.localPosition = new Vector3(0, -0.005f, -0.04f);
+            // Held from behind, low on the body: the palm is under the back cover, the screen stays clear in front.
+            grip.localPosition = new Vector3(0, -0.032f, -0.05f);
             grip.localRotation = Quaternion.Euler(25, 0, 0); // screen tilted towards the trainee when held
 
             // Physics + interaction.
