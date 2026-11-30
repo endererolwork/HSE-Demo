@@ -841,14 +841,24 @@ namespace HSE.EditorTools
 
             // CC0 detail textures from Poly Haven (Assets/HSE/ThirdParty/PolyHaven). Skipped if the files are absent.
             const string ph = "Assets/HSE/ThirdParty/PolyHaven/";
-            Detail("Floor", ph + "interior_tiles/interior_tiles_diff_1k.jpg", ph + "interior_tiles/interior_tiles_nor_gl_1k.jpg", new Vector2((RoomW + 0.2f) / 1.9f, (RoomD + 0.2f) / 1.9f), Color.white, 0.6f, 0.55f);
-            Detail("WoodLight", ph + "oak_veneer_01/oak_veneer_01_diff_1k.jpg", ph + "oak_veneer_01/oak_veneer_01_nor_gl_1k.jpg", new Vector2(0.8f, 0.8f), new Color(1f, 0.97f, 0.92f), 0.5f, 0.35f);
-            Detail("Door", ph + "oak_veneer_01/oak_veneer_01_diff_1k.jpg", ph + "oak_veneer_01/oak_veneer_01_nor_gl_1k.jpg", new Vector2(1f, 1f), new Color(0.85f, 0.78f, 0.7f), 0.5f, 0.3f);
-            Detail("Tile", ph + "long_white_tiles/long_white_tiles_diff_1k.jpg", ph + "long_white_tiles/long_white_tiles_nor_gl_1k.jpg", new Vector2(0.6f, 0.6f), Color.white, 1f, 0.6f);
-            Detail("Wall", null, ph + "ceiling_interior/ceiling_interior_nor_gl_1k.jpg", new Vector2(3f, 1.5f), default, 0.25f, -1);
-            Detail("Wainscot", null, ph + "ceiling_interior/ceiling_interior_nor_gl_1k.jpg", new Vector2(3f, 0.5f), default, 0.2f, -1);
-            foreach (var up in new[] { "UpholsteryBlue", "UpholsteryTeal", "UpholsteryTealLight", "Mattress" })
-                Detail(up, null, ph + "fabric_leather_02/fabric_leather_02_nor_gl_1k.jpg", new Vector2(3f, 3f), default, 0.6f, -1);
+            // 2K sets. Floor/ceiling/walls are Unity boxes (UV 0..1 per face), the Blender models are box-projected
+            // at 1 UV unit per metre, so model tiling below is "repeats per metre".
+            Detail("Floor", ph + "laminate_floor_02/laminate_floor_02_diff_2k.jpg", ph + "laminate_floor_02/laminate_floor_02_nor_gl_2k.jpg",
+                new Vector2((RoomW + 0.2f) / 1.6f, (RoomD + 0.2f) / 1.6f), new Color(0.95f, 0.9f, 0.86f), 0.7f, 0.5f);
+            Detail("Ceiling", ph + "ceiling_interior/ceiling_interior_diff_2k.jpg", ph + "ceiling_interior/ceiling_interior_nor_gl_2k.jpg",
+                new Vector2((RoomW + 0.2f) / 1.2f, (RoomD + 0.2f) / 1.2f), Color.white, 0.6f, 0.1f);
+            Detail("WoodLight", ph + "oak_veneer_01/oak_veneer_01_diff_2k.jpg", ph + "oak_veneer_01/oak_veneer_01_nor_gl_2k.jpg", new Vector2(0.8f, 0.8f), new Color(1f, 0.97f, 0.92f), 0.5f, 0.4f);
+            Detail("Door", ph + "oak_veneer_01/oak_veneer_01_diff_2k.jpg", ph + "oak_veneer_01/oak_veneer_01_nor_gl_2k.jpg", new Vector2(1f, 1f), new Color(0.85f, 0.78f, 0.7f), 0.5f, 0.35f);
+            Detail("Tile", ph + "long_white_tiles/long_white_tiles_diff_2k.jpg", ph + "long_white_tiles/long_white_tiles_nor_gl_2k.jpg", new Vector2(0.6f, 0.6f), Color.white, 1f, 0.65f);
+            // Painted plaster: only the surface relief, the paint colour stays flat.
+            Detail("Wall", null, ph + "plastered_wall_04/plastered_wall_04_nor_gl_2k.jpg", new Vector2(3f, 1.5f), default, 0.35f, 0.18f);
+            Detail("Wainscot", null, ph + "plastered_wall_04/plastered_wall_04_nor_gl_2k.jpg", new Vector2(3f, 0.5f), default, 0.3f, -1);
+            // Woven cotton for the bedding, gown and curtains; leather grain for the upholstery.
+            foreach (var cloth in new[] { "Sheet", "Blanket", "Gown", "Curtain", "Mattress" })
+                Detail(cloth, null, ph + "cotton_jersey/cotton_jersey_nor_gl_2k.jpg", new Vector2(6f, 6f), default, 0.8f, -1);
+            foreach (var up in new[] { "UpholsteryBlue", "UpholsteryTeal", "UpholsteryTealLight" })
+                Detail(up, null, ph + "leather_white/leather_white_nor_gl_2k.jpg", new Vector2(3f, 3f), default, 0.7f, 0.35f);
+            Detail("Rubber", null, ph + "fabric_leather_02/fabric_leather_02_nor_gl_2k.jpg", new Vector2(8f, 8f), default, 0.4f, -1);
         }
 
         /// <summary>Adds a diffuse and/or normal map to an existing material. tint/smoothness are applied only when given.</summary>
@@ -884,11 +894,11 @@ namespace HSE.EditorTools
         {
             if (!(AssetImporter.GetAtPath(path) is TextureImporter imp)) return null;
             var wanted = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
-            if (imp.textureType != wanted || imp.maxTextureSize != 1024)
+            if (imp.textureType != wanted || imp.maxTextureSize != 2048)
             {
                 imp.textureType = wanted;
-                imp.maxTextureSize = 1024;
-                imp.anisoLevel = 4;
+                imp.maxTextureSize = 2048; // 2K source; Quest gets ASTC-compressed mips
+                imp.anisoLevel = 8;
                 imp.SaveAndReimport();
             }
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
@@ -1013,7 +1023,7 @@ namespace HSE.EditorTools
                 imp.filterMode = filter;
                 imp.wrapMode = wrap;
                 imp.mipmapEnabled = filter != FilterMode.Point;
-                imp.anisoLevel = 4;
+                imp.anisoLevel = 8;
                 imp.SaveAndReimport();
             }
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
@@ -1086,7 +1096,9 @@ namespace HSE.EditorTools
                 imp.SaveAndReimport();
             }
             var m = LoadOrCreate("Wheelchair");
-            m.SetTexture("_BaseMap", LoadTexture(dir + "textures/wheelchair_01_diff_1k.jpg", false));
+            m.SetTexture("_BaseMap", LoadTexture(dir + "textures/wheelchair_01_diff_2k.jpg", false));
+            var wheelNormal = LoadTexture(dir + "textures/wheelchair_01_nor_gl_2k.exr", true);
+            if (wheelNormal) { m.SetTexture("_BumpMap", wheelNormal); m.EnableKeyword("_NORMALMAP"); }
             m.SetColor("_BaseColor", Color.white);
             m.SetFloat("_Metallic", 0.35f);
             m.SetFloat("_Smoothness", 0.45f);

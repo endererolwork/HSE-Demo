@@ -75,7 +75,7 @@ def _link(name, bm):
     return ob
 
 
-def rounded_rect(w, l, r, seg=8):
+def rounded_rect(w, l, r, seg=10):
     r = max(1e-4, min(r, w / 2 - 1e-4, l / 2 - 1e-4))
     pts = []
     for cx, cy, a0 in ((w / 2 - r, l / 2 - r, 0), (-w / 2 + r, l / 2 - r, 90), (-w / 2 + r, -l / 2 + r, 180), (w / 2 - r, -l / 2 + r, 270)):
@@ -85,7 +85,7 @@ def rounded_rect(w, l, r, seg=8):
     return pts
 
 
-def slab(name, key, w, l, t, r, loc=(0, 0, 0), rot=(0, 0, 0), bevel=0.004, seg=8, bevel_seg=3, parent=None):
+def slab(name, key, w, l, t, r, loc=(0, 0, 0), rot=(0, 0, 0), bevel=0.004, seg=10, bevel_seg=3, parent=None):
     """Rounded-rectangle slab: w along X, l along Y, t along Z (before rotation, degrees)."""
     bm = bmesh.new()
     pts = rounded_rect(w, l, r, seg)
@@ -104,7 +104,7 @@ def slab(name, key, w, l, t, r, loc=(0, 0, 0), rot=(0, 0, 0), bevel=0.004, seg=8
     return _finish(ob, key, bevel, bevel_seg)
 
 
-def frame(name, key, w, l, t, r, border, loc=(0, 0, 0), rot=(0, 0, 0), bevel=0.003, seg=8, parent=None):
+def frame(name, key, w, l, t, r, border, loc=(0, 0, 0), rot=(0, 0, 0), bevel=0.003, seg=10, parent=None):
     """Rounded-rectangle ring (a panel with a rounded window cut out)."""
     bm = bmesh.new()
     outer = rounded_rect(w, l, r, seg)
@@ -128,16 +128,19 @@ def frame(name, key, w, l, t, r, border, loc=(0, 0, 0), rot=(0, 0, 0), bevel=0.0
     return _finish(ob, key, bevel)
 
 
-def cylinder(name, key, radius, depth, loc=(0, 0, 0), rot=(0, 0, 0), bevel=0.002, verts=24, parent=None):
+def cylinder(name, key, radius, depth, loc=(0, 0, 0), rot=(0, 0, 0), bevel=0.002, verts=None, parent=None):
+    if verts is None:
+        # Smoother silhouettes for bigger round parts, cheap for small ones.
+        verts = 40 if radius >= 0.1 else 28 if radius >= 0.02 else 16
     bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=radius, depth=depth, location=loc, rotation=tuple(math.radians(a) for a in rot))
     ob = bpy.context.active_object
     ob.name = name
     if parent:
         ob.parent = parent
-    return _finish(ob, key, bevel, 2, 50)
+    return _finish(ob, key, bevel, 3, 50)
 
 
-def tube(name, key, a, b, radius, verts=16, parent=None):
+def tube(name, key, a, b, radius, verts=None, parent=None):
     """Cylinder between two points."""
     a, b = Vector(a), Vector(b)
     d = b - a
@@ -147,7 +150,7 @@ def tube(name, key, a, b, radius, verts=16, parent=None):
     return ob
 
 
-def soft_box(name, key, size, loc=(0, 0, 0), rot=(0, 0, 0), levels=2, parent=None):
+def soft_box(name, key, size, loc=(0, 0, 0), rot=(0, 0, 0), levels=3, parent=None):
     """Pillow/cushion: subdivided box."""
     bpy.ops.mesh.primitive_cube_add(size=1, location=loc, rotation=tuple(math.radians(a) for a in rot))
     ob = bpy.context.active_object
@@ -199,7 +202,21 @@ def export(project, rel_dir, name):
         mesh_smooth_type="OFF", apply_scale_options="FBX_SCALE_UNITS", bake_space_transform=True,
         axis_forward="-Z", axis_up="Y", add_leaf_bones=False)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(project, "Tools", "Blender", name + ".blend"))
-    print("[HSE] exported", path)
+    print("[HSE] exported", path, "triangles:", triangle_count())
+
+
+def triangle_count():
+    """Triangles after modifiers (what Unity gets), to keep an eye on the Quest budget."""
+    deps = bpy.context.evaluated_depsgraph_get()
+    total = 0
+    for ob in bpy.context.scene.objects:
+        if ob.type != "MESH":
+            continue
+        me = ob.evaluated_get(deps).to_mesh()
+        me.calc_loop_triangles()
+        total += len(me.loop_triangles)
+        ob.evaluated_get(deps).to_mesh_clear()
+    return total
 
 
 def preview(path, target=(0, 0, 0.5), cam_loc=(2.2, -2.4, 1.8), lens=45, res=900):
