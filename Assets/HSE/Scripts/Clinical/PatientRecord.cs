@@ -66,6 +66,8 @@ namespace HSE.Clinical
         public Color skinTone = new Color(0.86f, 0.68f, 0.56f);
         public Color hairColor = new Color(0.2f, 0.14f, 0.1f);
         public Color gownColor = new Color(0.62f, 0.76f, 0.88f);
+        [Tooltip("Rigged body to show (file name in Assets/HSE/ThirdParty/Patient, e.g. Men, Men2, Women). Empty = chosen by gender.")]
+        public string bodyModel = "";
 
         public string Gender => gender;
         public string Ward => ward;

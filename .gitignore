@@ -105,3 +105,8 @@ InitTestScene*.unity*
 
 # Auto-generated scenes by play mode tests
 /[Aa]ssets/[Ii]nit[Tt]est[Ss]cene*.unity*
+
+# Mixamo patient bodies: licensed to the user, not for redistribution in a public repo.
+/Assets/HSE/ThirdParty/Patient/*
+!/Assets/HSE/ThirdParty/Patient/README.txt
+!/Assets/HSE/ThirdParty/Patient/README.txt.meta

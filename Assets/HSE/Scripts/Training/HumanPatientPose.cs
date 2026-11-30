@@ -17,11 +17,11 @@ namespace HSE.Training
         [SerializeField] Transform rightElbowTarget, rightWristTarget, leftElbowTarget, leftWristTarget;
 
         [Header("Placement (bed space, metres / degrees)")]
-        [SerializeField] Vector3 hipsPosition = new Vector3(0, 0.69f, 0.08f);
-        [SerializeField, Range(0, 60)] float torsoLift = 24f;
+        [SerializeField] Vector3 hipsPosition = new Vector3(0, 0.69f, 0.12f);
+        [SerializeField, Range(0, 60)] float torsoLift = 26f;
         [SerializeField, Range(-15, 15)] float legTilt = -3.5f;
         [SerializeField, Range(0, 20)] float legSpread = 4f;
-        [SerializeField, Range(-30, 30)] float headPitch = 6f;
+        [SerializeField, Range(-30, 30)] float headPitch = 14f;
 
         [Header("Life")]
         [SerializeField] float breathsPerMinute = 15f;
@@ -80,9 +80,9 @@ namespace HSE.Training
 
             Vector3 right = bed.right;
             // Raise the upper body with the head section, spread over the spine.
-            Bend(_spine, right, -torsoLift * 0.45f);
-            Bend(_spine1, right, -torsoLift * 0.35f);
-            Bend(_spine2, right, -torsoLift * 0.2f);
+            Bend(_spine, right, -torsoLift * 0.25f);
+            Bend(_spine1, right, -torsoLift * 0.4f);
+            Bend(_spine2, right, -torsoLift * 0.35f);
 
             // Breathing: a slow chest rise.
             float breath = Mathf.Sin(Time.time * Mathf.PI * 2f * breathsPerMinute / 60f) * 0.5f + 0.5f;

@@ -50,7 +50,7 @@ namespace HSE.EditorTools
             var wristQr = Find("Wristband_QR");
             var patientHead = Find("Head"); // small highlight on the patient instead of the whole bed
             // With a rigged human on the bed the primitive head is hidden, so the highlight goes on the model.
-            var patientModel = Find("PatientModel");
+            var patientModel = Find(PatientModelBuilder.ContainerName);
             var patientFocus = patientModel ? patientModel.gameObject : patientHead ? patientHead.gameObject : null;
             var handRub = Interactable(Find("HandRubDispenser"));
             var gloves = Interactable(Find("GloveBox_M"));

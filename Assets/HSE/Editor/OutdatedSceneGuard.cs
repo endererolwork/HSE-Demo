@@ -24,9 +24,7 @@ namespace HSE.EditorTools
 
             var stamp = Object.FindFirstObjectByType<SceneBuildStamp>();
             // A patient model dropped into Assets/HSE/ThirdParty/Patient also needs a rebuild to appear.
-            bool modelMissing = AssetDatabase.IsValidFolder(PatientModelBuilder.Folder) &&
-                                AssetDatabase.FindAssets("t:Model", new[] { PatientModelBuilder.Folder }).Length > 0 &&
-                                !GameObject.Find("PatientModel");
+            bool modelMissing = PatientModelBuilder.HasModels() && !GameObject.Find(PatientModelBuilder.ContainerName);
             if (stamp && stamp.version >= SceneBuildStamp.CurrentVersion && !modelMissing) return;
 
             Debug.Log(modelMissing
