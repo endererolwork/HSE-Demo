@@ -591,7 +591,14 @@ namespace HSE.EditorTools
                 Cyl("Cap", tube, new Vector3(0, 0.058f, 0), 0.02f, 0.022f, M(caps[i]));
             }
 
-            Box("Tourniquet", items, new Vector3(-0.08f, 0.024f, -0.08f), new Vector3(0.26f, 0.005f, 0.025f), M("CuffBlue"));
+            // Elastic tourniquet: a closed band (axis = local Z) that slips over the arm like the BP cuff; lies flat on the tray.
+            var tourniquet = Group("Tourniquet", items, new Vector3(-0.125f, 0.04f, -0.085f)).transform;
+            tourniquet.localRotation = Quaternion.Euler(90, 0, 0);
+            NoCol(Cyl("Band", tourniquet, Vector3.zero, 0.105f, 0.028f, M("CuffBlue"), new Vector3(90, 0, 0)));
+            NoCol(Cyl("BandInner", tourniquet, Vector3.zero, 0.096f, 0.03f, M("Black"), new Vector3(90, 0, 0)));
+            NoCol(Box("Buckle", tourniquet, new Vector3(0, 0.054f, 0), new Vector3(0.03f, 0.012f, 0.034f), M("PlasticGray")));
+            var tqCol = tourniquet.gameObject.AddComponent<BoxCollider>();
+            tqCol.size = new Vector3(0.11f, 0.11f, 0.04f);
             for (int i = 0; i < 3; i++)
                 Box("AlcoholSwab_" + i, items, new Vector3(0.0f + i * 0.0f, 0.024f + i * 0.004f, 0.0f + i * 0.004f), new Vector3(0.045f, 0.004f, 0.045f), M("SwabPacket"));
             Box("Gauze", items, new Vector3(-0.24f, 0.026f, -0.08f), new Vector3(0.06f, 0.01f, 0.06f), M("Sheet"));

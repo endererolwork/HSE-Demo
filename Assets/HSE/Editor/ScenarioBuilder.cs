@@ -156,11 +156,11 @@ namespace HSE.EditorTools
             var drawSteps = new ScenarioStep[]
             {
                 consent,
-                P("apply_tourniquet", "Apply the tourniquet", "Put the tourniquet on the upper arm, above the elbow.", "tourniquet_on", draw.Tourniquet),
+                P("apply_tourniquet", "Apply the tourniquet", "Take the tourniquet band from the tray and slide it onto the blue ring on the upper arm, just above the elbow.", "tourniquet_on", draw.Tourniquet),
                 P("clean_site", "Clean the site", "Wipe the inside of the elbow with an alcohol swab and let it dry.", "site_cleaned", draw.Swab),
                 P("insert_needle", "Insert the needle", "Pick up the holder and touch the needle tip to the blue hologram on the inside of the elbow. The needle goes in by itself and stays in the vein.", "needle_in", draw.Holder),
                 FillTubes(),
-                P("release_tourniquet", "Release the tourniquet", "Remove the tourniquet before taking the needle out.", "tourniquet_off", draw.Tourniquet),
+                P("release_tourniquet", "Release the tourniquet", "Before taking the needle out, grab the tourniquet at the amber ring and pull it off the arm.", "tourniquet_off", draw.Tourniquet),
                 P("withdraw_needle", "Withdraw the needle", "Grab the holder and pull the needle out of the arm.", "needle_out", draw.Holder),
                 P("dispose_needle", "Dispose of the needle", "Put the needle straight into the sharps container.", "needle_disposed", draw.Sharps),
                 P("cover_site", "Cover the site", "Press gauze on the puncture site.", "site_covered", draw.Gauze),
@@ -168,6 +168,8 @@ namespace HSE.EditorTools
             blood.SetChildren(drawSteps, CompositeStep.Order.InSequence);
             if (draw.NeedleGhost) draw.NeedleGhost.AddComponent<ShowWhileStepActive>().Bind(drawSteps[3]);
             if (draw.TubeGhost) draw.TubeGhost.AddComponent<ShowWhileStepActive>().Bind(drawSteps[4]);
+            if (draw.TourniquetGhost) draw.TourniquetGhost.AddComponent<ShowWhileStepActive>().Bind(drawSteps[1]);
+            if (draw.TourniquetReleaseGhost) draw.TourniquetReleaseGhost.AddComponent<ShowWhileStepActive>().Bind(drawSteps[5]);
 
             // ---------------- GDD 5: verify identity again, print and apply labels
             var spec = SetupSpecimenHandling(root.transform);
@@ -362,7 +364,7 @@ namespace HSE.EditorTools
             return go;
         }
 
-        struct DrawKit { public Transform Tourniquet, Swab, Holder, Rack, Sharps, Gauze; public GameObject NeedleGhost, TubeGhost; }
+        struct DrawKit { public Transform Tourniquet, Swab, Holder, Rack, Sharps, Gauze; public GameObject NeedleGhost, TubeGhost, TourniquetGhost, TourniquetReleaseGhost; }
 
         static XRGrabInteractable MakeGrab(Transform t)
         {
@@ -410,11 +412,15 @@ namespace HSE.EditorTools
                 var sock = new GameObject("TourniquetSocket");
                 sock.transform.SetParent(upperBody, false);
                 sock.transform.localPosition = new Vector3(-0.25f, 0.15f, 0.13f);
-                sock.transform.localRotation = Quaternion.Euler(0, 90, 0);
+                sock.transform.localRotation = Quaternion.identity; // band axis along the arm, like the BP cuff
+                sock.AddComponent<ArmAnchor>().Configure("RightArm", "RightForeArm", 0.78f); // just above the elbow on a rigged body
                 var c = sock.AddComponent<SphereCollider>();
                 c.isTrigger = true;
                 c.radius = 0.09f;
                 sock.AddComponent<ProcedureSocket>().Configure(tourniquet.gameObject, "tourniquet_on", "tourniquet_off");
+                // Where it goes (blue) and, later, which band to take off (amber).
+                kit.TourniquetGhost = RingGhost(sock.transform, "TourniquetGhost", 0.112f, HologramMaterial());
+                kit.TourniquetReleaseGhost = RingGhost(sock.transform, "TourniquetReleaseGhost", 0.13f, GuideMaterial("HologramAmber", new Color(1f, 0.72f, 0.15f, 0.4f), true));
             }
 
             if (site && swab) site.gameObject.AddComponent<ProximityTrigger>().Configure(swab, null, site, 0.06f, 1.2f, "site_cleaned");
@@ -494,6 +500,15 @@ namespace HSE.EditorTools
 
         static Material HologramMaterial() => GuideMaterial("Hologram", new Color(0.25f, 0.9f, 1f, 0.35f), true);
 
+        /// <summary>A see-through band around the arm showing where a band goes (axis = parent's Z).</summary>
+        static GameObject RingGhost(Transform parent, string name, float diameter, Material m)
+        {
+            var root = new GameObject(name).transform;
+            root.SetParent(parent, false);
+            Part(root, "Ring", PrimitiveType.Cylinder, Vector3.zero, new Vector3(diameter, 0.016f, diameter), m).transform.localRotation = Quaternion.Euler(90, 0, 0);
+            return root.gameObject;
+        }
+
         /// <summary>A see-through copy of the vacutainer holder showing where and how the needle goes in.</summary>
         static GameObject HologramHolder(Transform pose)
         {
@@ -545,6 +560,7 @@ namespace HSE.EditorTools
                 trigger.isTrigger = true;
                 trigger.radius = 0.11f;
                 socketGo.AddComponent<CuffSocket>().Bind(cuff.gameObject);
+                socketGo.AddComponent<ArmAnchor>().Configure("RightArm", "RightForeArm", 0.42f); // mid upper arm on a rigged body
             }
 
             if (!monitor) return null;
