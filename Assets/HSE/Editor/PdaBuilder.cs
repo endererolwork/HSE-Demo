@@ -152,6 +152,7 @@ namespace HSE.EditorTools
             scanner.app = app;
             scanner.beamMaterial = BeamMaterial();
 
+            root.transform.localScale = Vector3.one * 1.25f; // a bit bigger: easier to read and to hold in VR
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
             Object.DestroyImmediate(root);
             return prefab;

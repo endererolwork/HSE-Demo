@@ -110,17 +110,12 @@ namespace HSE.EditorTools
                 }
             }
 
-            // Normal maps (whatever the files are called) are the textures the imported materials use as bump maps.
-            var normals = new HashSet<string>();
-            foreach (var m in AssetDatabase.LoadAllAssetsAtPath(path).OfType<Material>())
-                if (m.HasProperty("_BumpMap") && m.GetTexture("_BumpMap") is Texture t)
-                    normals.Add(AssetDatabase.GetAssetPath(t));
-
             foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { texDir }))
             {
                 var texPath = AssetDatabase.GUIDToAssetPath(guid);
                 if (!(AssetImporter.GetAtPath(texPath) is TextureImporter ti)) continue;
-                bool isNormal = normals.Contains(texPath);
+                // Mixamo names its maps *_Diffuse, *_Normal, *_Specular, *_Gloss(iness), *_Opacity.
+                bool isNormal = Path.GetFileNameWithoutExtension(texPath).IndexOf("Normal", System.StringComparison.OrdinalIgnoreCase) >= 0;
                 var type = isNormal ? TextureImporterType.NormalMap : TextureImporterType.Default;
                 if (ti.maxTextureSize == 2048 && ti.textureType == type) continue;
                 ti.maxTextureSize = 2048; // 4K sources; 2K is plenty in VR and keeps Quest memory down
@@ -142,55 +137,71 @@ namespace HSE.EditorTools
         // ------------------------------------------------------------------ clothes and materials
 
         /// <summary>
-        /// Editable copies of the imported materials, per renderer: top -> gown (tinted per patient at runtime),
-        /// bottoms -> light trousers, shoes hidden, hair cut-out. Returns the gown renderers.
+        /// Fresh URP Lit materials per renderer, built from the textures extracted from the FBX (the materials Unity
+        /// imports from Mixamo FBX come out untextured, i.e. white): skin and hair keep their diffuse + normal maps,
+        /// the top becomes a hospital gown (plain colour, tinted per patient at runtime, keeping the garment's folds),
+        /// bottoms light trousers, shoes and eyelash cards hidden, hair alpha cut-out. Returns the gown renderers.
         /// </summary>
         static Renderer[] Dress(GameObject model, string key)
         {
             string matDir = Folder + "/Materials";
             if (!AssetDatabase.IsValidFolder(matDir)) AssetDatabase.CreateFolder(Folder, "Materials");
+            string texDir = $"{Folder}/Textures/{key}";
+            var textures = AssetDatabase.IsValidFolder(texDir)
+                ? AssetDatabase.FindAssets("t:Texture2D", new[] { texDir }).Select(AssetDatabase.GUIDToAssetPath).ToList()
+                : new List<string>();
             var gown = new List<Renderer>();
+            var lit = Shader.Find("Universal Render Pipeline/Lit");
 
             foreach (var r in model.GetComponentsInChildren<Renderer>(true))
             {
                 string n = r.name.ToLowerInvariant();
-                if (n.Contains("shoe") || n.Contains("sneaker") || n.Contains("boot"))
+                if (n.Contains("shoe") || n.Contains("sneaker") || n.Contains("boot") || n.Contains("eyelash"))
                 {
-                    r.enabled = false; // in bed
+                    r.enabled = false; // in bed / lash cards look worse than none at this distance
                     continue;
                 }
-                if (n.Contains("eyelash"))
-                {
-                    r.enabled = false; // opaque lash cards look worse than none at this distance
-                    continue;
-                }
+                bool top = n.Contains("top") || n.Contains("shirt");
+                bool bottom = n.Contains("bottom") || n.Contains("pants") || n.Contains("trouser");
+                bool hair = n.Contains("hair");
+
+                string part = top ? "Top" : bottom ? "Bottom" : hair ? "Hair" : "Body";
+                string diffuse = PickTexture(textures, "Diffuse", part);
+                string normal = PickTexture(textures, "Normal", part);
+                if (hair) diffuse = WithOpacity(diffuse, PickTexture(textures, "Opacity", part)) ?? diffuse;
 
                 var mats = r.sharedMaterials;
+                if (mats.Length == 0) mats = new Material[1];
                 for (int i = 0; i < mats.Length; i++)
                 {
-                    if (!mats[i]) continue;
                     string path = $"{matDir}/{key}_{r.name}_{i}.mat";
                     var m = AssetDatabase.LoadAssetAtPath<Material>(path);
                     if (!m)
                     {
-                        m = new Material(mats[i]);
+                        m = new Material(lit);
                         AssetDatabase.CreateAsset(m, path);
                     }
-                    else m.CopyPropertiesFromMaterial(mats[i]);
+                    m.shader = lit;
+                    m.SetFloat("_Metallic", 0f);
+                    var nrm = normal != null ? AssetDatabase.LoadAssetAtPath<Texture2D>(normal) : null;
+                    m.SetTexture("_BumpMap", nrm);
+                    if (nrm) m.EnableKeyword("_NORMALMAP"); else m.DisableKeyword("_NORMALMAP");
+                    m.SetFloat("_BumpScale", 1f);
 
-                    if (n.Contains("top") || n.Contains("shirt"))
+                    if (top || bottom)
                     {
-                        Fabric(m, new Color(0.62f, 0.76f, 0.88f)); // hospital gown; patient colour comes at runtime
-                        if (!gown.Contains(r)) gown.Add(r);
+                        // Hospital gown / trousers: one plain colour over the garment's own folds.
+                        m.SetTexture("_BaseMap", null);
+                        m.SetColor("_BaseColor", top ? new Color(0.62f, 0.76f, 0.88f) : new Color(0.82f, 0.86f, 0.9f));
+                        m.SetFloat("_Smoothness", 0.1f);
+                        if (top && !gown.Contains(r)) gown.Add(r);
                     }
-                    else if (n.Contains("bottom") || n.Contains("pants") || n.Contains("trouser"))
-                        Fabric(m, new Color(0.8f, 0.85f, 0.9f));
-                    else if (n.Contains("hair"))
-                        CutOut(m);
                     else
                     {
-                        if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
-                        if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", Mathf.Min(m.GetFloat("_Smoothness"), 0.4f));
+                        m.SetTexture("_BaseMap", diffuse != null ? AssetDatabase.LoadAssetAtPath<Texture2D>(diffuse) : null);
+                        m.SetColor("_BaseColor", Color.white);
+                        m.SetFloat("_Smoothness", hair ? 0.25f : 0.38f); // soft skin sheen
+                        if (hair) CutOut(m);
                     }
                     EditorUtility.SetDirty(m);
                     mats[i] = m;
@@ -200,19 +211,59 @@ namespace HSE.EditorTools
             return gown.ToArray();
         }
 
-        /// <summary>Plain cotton in one colour, keeping the garment's own folds (normal map).</summary>
-        static void Fabric(Material m, Color c)
+        /// <summary>
+        /// Texture of a kind (Diffuse/Normal/Opacity) for a body part. Mixamo sets are either one per part
+        /// ("Remy_Top_Diffuse") or a shared atlas ("Ch01_1001_Diffuse", hair sometimes on "_1002_").
+        /// </summary>
+        static string PickTexture(List<string> textures, string kind, string part)
         {
-            if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", null);
-            if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", null);
-            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
-            if (m.HasProperty("_Color")) m.SetColor("_Color", c);
-            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
-            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.12f);
-            if (m.HasProperty("_SpecGlossMap")) m.SetTexture("_SpecGlossMap", null);
-            if (m.HasProperty("_MetallicGlossMap")) m.SetTexture("_MetallicGlossMap", null);
-            m.DisableKeyword("_METALLICSPECGLOSSMAP");
-            m.DisableKeyword("_SPECGLOSSMAP");
+            string Name(string p) => Path.GetFileNameWithoutExtension(p);
+            var ofKind = textures.Where(p => Name(p).IndexOf(kind, System.StringComparison.OrdinalIgnoreCase) >= 0
+                                             && !Name(p).EndsWith("_Alpha")).ToList();
+            if (ofKind.Count == 0) return null;
+            var byPart = ofKind.FirstOrDefault(p => Name(p).IndexOf("_" + part, System.StringComparison.OrdinalIgnoreCase) >= 0);
+            if (byPart != null) return byPart;
+            if (part == "Hair")
+            {
+                var second = ofKind.FirstOrDefault(p => Name(p).Contains("_1002"));
+                if (second != null) return second;
+            }
+            return ofKind.FirstOrDefault(p => Name(p).Contains("_1001")) ??
+                   ofKind.FirstOrDefault(p => Name(p).IndexOf("_Body", System.StringComparison.OrdinalIgnoreCase) >= 0) ??
+                   ofKind[0];
+        }
+
+        /// <summary>Diffuse with the separate opacity map packed into alpha (URP cut-out reads base-map alpha).</summary>
+        static string WithOpacity(string diffuse, string opacity)
+        {
+            if (diffuse == null || opacity == null) return null;
+            string outPath = (Path.GetDirectoryName(diffuse) + "/" + Path.GetFileNameWithoutExtension(diffuse) + "_Alpha.png").Replace('\\', '/');
+            if (!File.Exists(outPath))
+            {
+                var c = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                var a = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                if (!c.LoadImage(File.ReadAllBytes(diffuse)) || !a.LoadImage(File.ReadAllBytes(opacity))) return null;
+                var cp = c.GetPixels32();
+                for (int y = 0; y < c.height; y++)
+                for (int x = 0; x < c.width; x++)
+                {
+                    // Nearest sample so differently sized maps line up.
+                    var o = a.GetPixel(x * a.width / c.width, y * a.height / c.height);
+                    cp[y * c.width + x].a = (byte)(o.r * 255f);
+                }
+                c.SetPixels32(cp);
+                File.WriteAllBytes(outPath, c.EncodeToPNG());
+                Object.DestroyImmediate(c);
+                Object.DestroyImmediate(a);
+                AssetDatabase.ImportAsset(outPath);
+                if (AssetImporter.GetAtPath(outPath) is TextureImporter ti)
+                {
+                    ti.alphaIsTransparency = true;
+                    ti.maxTextureSize = 2048;
+                    ti.SaveAndReimport();
+                }
+            }
+            return outPath;
         }
 
         /// <summary>Hair cards: alpha cut-out, both sides, opaque queue.</summary>
@@ -220,7 +271,7 @@ namespace HSE.EditorTools
         {
             m.SetFloat("_Surface", 0);
             m.SetFloat("_AlphaClip", 1);
-            m.SetFloat("_Cutoff", 0.45f);
+            m.SetFloat("_Cutoff", 0.4f);
             m.SetFloat("_Cull", 0);
             m.SetFloat("_ZWrite", 1);
             m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.One);
@@ -229,7 +280,6 @@ namespace HSE.EditorTools
             m.EnableKeyword("_ALPHATEST_ON");
             m.SetOverrideTag("RenderType", "TransparentCutout");
             m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
-            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.3f);
         }
     }
 }

@@ -230,6 +230,10 @@ namespace HSE.EditorTools
                 Box("Deck", col, new Vector3(0, 0.45f, 0), new Vector3(0.96f, 0.3f, 2.04f), M("PlasticGray")).GetComponent<MeshRenderer>().enabled = false;
                 Box("Headboard", col, new Vector3(0, 0.75f, 1.075f), new Vector3(1.0f, 0.58f, 0.05f), M("PlasticGray")).GetComponent<MeshRenderer>().enabled = false;
                 Box("Footboard", col, new Vector3(0, 0.65f, -1.075f), new Vector3(1.0f, 0.44f, 0.05f), M("PlasticGray")).GetComponent<MeshRenderer>().enabled = false;
+                // Things put down on the bed rest on the raised head section and on the blanket, not inside them.
+                var headCol = Group("Colliders", headPivot.transform, Vector3.zero).transform;
+                Box("HeadMattress", headCol, new Vector3(0, 0.0f, 0.375f), new Vector3(0.9f, 0.19f, 0.75f), M("PlasticGray")).GetComponent<MeshRenderer>().enabled = false;
+                Box("Blanket", col, new Vector3(0, 0.72f, -0.58f), new Vector3(0.94f, 0.32f, 0.9f), M("PlasticGray")).GetComponent<MeshRenderer>().enabled = false;
                 return;
             }
             Box("UnderFrame", t, new Vector3(0, 0.12f, 0), new Vector3(0.7f, 0.08f, 1.6f), M("DarkMetal"));
@@ -276,7 +280,7 @@ namespace HSE.EditorTools
 
         static void BuildNurseStool(Transform t)
         {
-            if (UseModel(t, "Furniture/NurseStool", (new Vector3(0, 0.3f, 0), new Vector3(0.5f, 0.6f, 0.5f)))) return;
+            if (UseModel(t, "Furniture/NurseStool")) return; // no collider: it only got in the way of rays and hands
             Star(t, 0.06f, 5, 0.28f, M("DarkMetal"));
             Cyl("GasLift", t, new Vector3(0, 0.28f, 0), 0.05f, 0.38f, M("Metal"));
             Box("Mechanism", t, new Vector3(0, 0.47f, 0), new Vector3(0.16f, 0.04f, 0.16f), M("DarkMetal"));
@@ -682,9 +686,9 @@ namespace HSE.EditorTools
         static void BuildLighting(Transform p)
         {
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.62f, 0.66f, 0.72f);
-            RenderSettings.ambientEquatorColor = new Color(0.52f, 0.52f, 0.5f);
-            RenderSettings.ambientGroundColor = new Color(0.28f, 0.27f, 0.26f);
+            RenderSettings.ambientSkyColor = new Color(0.76f, 0.79f, 0.84f);
+            RenderSettings.ambientEquatorColor = new Color(0.64f, 0.63f, 0.61f);
+            RenderSettings.ambientGroundColor = new Color(0.38f, 0.36f, 0.34f);
             RenderSettings.fog = false;
 
             var sunGo = new GameObject("Sun");
@@ -693,14 +697,15 @@ namespace HSE.EditorTools
             var sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.color = new Color(1f, 0.94f, 0.84f);
-            sun.intensity = 1.6f;
+            sun.intensity = 1.9f;
             sun.shadows = LightShadows.Soft;
             sun.shadowStrength = 0.85f;
             RenderSettings.sun = sun;
 
-            PointLight(p, "CeilingLight_Bed", new Vector3(BedX, RoomH - 0.3f, 1.0f), 1.4f, 5.5f);
-            PointLight(p, "CeilingLight_Entry", new Vector3(-1.5f, RoomH - 0.3f, -1.2f), 1.1f, 5f);
-            PointLight(p, "CeilingLight_Window", new Vector3(1.8f, RoomH - 0.3f, -1.0f), 0.6f, 4f);
+            PointLight(p, "CeilingLight_Bed", new Vector3(BedX, RoomH - 0.3f, 1.0f), 2.0f, 6f);
+            PointLight(p, "CeilingLight_Bedside", new Vector3(BedX - 0.9f, RoomH - 0.3f, -0.2f), 1.4f, 5f); // nurse side: arm, trolley, PDA
+            PointLight(p, "CeilingLight_Entry", new Vector3(-1.5f, RoomH - 0.3f, -1.2f), 1.6f, 5.5f);
+            PointLight(p, "CeilingLight_Window", new Vector3(1.8f, RoomH - 0.3f, -1.0f), 1.0f, 4.5f);
 
             var spotGo = new GameObject("ReadingLight");
             spotGo.transform.SetParent(p, false);
@@ -709,7 +714,7 @@ namespace HSE.EditorTools
             var spot = spotGo.AddComponent<Light>();
             spot.type = LightType.Spot;
             spot.color = new Color(1f, 0.9f, 0.78f);
-            spot.intensity = 1.2f;
+            spot.intensity = 1.6f;
             spot.range = 3f;
             spot.spotAngle = 90f;
             spot.innerSpotAngle = 40f;

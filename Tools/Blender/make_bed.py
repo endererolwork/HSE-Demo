@@ -54,10 +54,10 @@ h.slab("Sheet_Head", "Sheet", 0.925, 0.77, 0.012, 0.06, (0, 0.375, 0.085), bevel
 h.soft_box("Pillow", "Sheet", (0.62, 0.32, 0.075), (0, 0.6, 0.125), parent=pivot)
 
 # Blanket tented over the legs (a rigged patient lies under it; the simple figure has no legs).
-h.soft_box("Blanket", "Blanket", (0.94, 0.9, 0.3), (0, -0.62, 0.71))
+h.soft_box("Blanket", "Blanket", (0.97, 0.96, 0.34), (0, -0.585, 0.72))
 for sx in (-1, 1):
-    h.slab("BlanketDrape", "Blanket", 0.014, 0.82, 0.3, 0.006, (sx * 0.478, -0.63, 0.5), bevel=0.002)
-h.slab("BlanketFootDrape", "Blanket", 0.96, 0.014, 0.3, 0.006, (0, -1.048, 0.5), bevel=0.002)
+    h.slab("BlanketDrape", "Blanket", 0.014, 0.9, 0.36, 0.006, (sx * 0.484, -0.6, 0.48), bevel=0.002)
+h.slab("BlanketFootDrape", "Blanket", 0.97, 0.014, 0.36, 0.006, (0, -1.058, 0.48), bevel=0.002)
 
 # ---------------------------------------------------------------- head and foot boards
 h.slab("Headboard", "PlasticWhite", 1.0, 0.58, 0.05, 0.1, (0, 1.075, 0.75), rot=(90, 0, 0), bevel=0.014)
