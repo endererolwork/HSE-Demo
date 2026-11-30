@@ -251,7 +251,7 @@ namespace HSE.EditorTools
             roster.Configure(patients, wristQr ? wristQr.GetComponent<ScannableCode>() : null, figureRoots);
 
             var gloveVisual = root.AddComponent<GloveVisual>();
-            gloveVisual.Bind(runner, GloveMaterial());
+            gloveVisual.Bind(runner, GloveMaterial(), HandSkinMaterial());
 
             // "Next patient" on the results screen restarts with a different patient.
             root.AddComponent<ScenarioSession>().Bind(runner, roster, pda, panel);
@@ -660,6 +660,50 @@ namespace HSE.EditorTools
             return m;
         }
 
+
+        /// <summary>Realistic skin for the trainee's bare hands (textures baked by Tools/Blender/bake_hand_skin.py).</summary>
+        static Material HandSkinMaterial()
+        {
+            const string dir = "Assets/HSE/Textures/Hands/";
+            const string path = "Assets/HSE/Materials/Guide/HandSkin.mat";
+            var albedo = SkinTexture(dir + "HandSkin_Albedo.png", false);
+            var normal = SkinTexture(dir + "HandSkin_Normal.png", true);
+            if (!albedo) return null;
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (!m)
+            {
+                GuideMaterial("GuideArrow", new Color(1f, 0.78f, 0.1f, 1f), false); // makes sure the folder exists
+                m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                AssetDatabase.CreateAsset(m, path);
+            }
+            m.SetTexture("_BaseMap", albedo);
+            m.SetColor("_BaseColor", Color.white);
+            if (normal)
+            {
+                m.SetTexture("_BumpMap", normal);
+                m.SetFloat("_BumpScale", 0.6f);
+                m.EnableKeyword("_NORMALMAP");
+            }
+            m.SetFloat("_Metallic", 0f);
+            m.SetFloat("_Smoothness", 0.42f); // soft skin sheen
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        static Texture2D SkinTexture(string path, bool normal)
+        {
+            if (!(AssetImporter.GetAtPath(path) is TextureImporter imp)) return null;
+            var type = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+            if (imp.textureType != type || imp.maxTextureSize != 2048)
+            {
+                imp.textureType = type;
+                imp.sRGBTexture = !normal;
+                imp.maxTextureSize = 2048;
+                imp.anisoLevel = 4;
+                imp.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
         static Material GloveMaterial()
         {
             const string path = "Assets/HSE/Materials/Guide/NitrileGlove.mat";

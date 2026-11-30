@@ -6,22 +6,29 @@ using UnityEngine;
 namespace HSE.Training
 {
     /// <summary>
-    /// When the "put on gloves" step completes, the tracked hand meshes switch to a nitrile glove material.
-    /// Restored when the scenario restarts.
+    /// Looks of the trainee's hands (tracked hands and the hands shown on the controllers):
+    /// realistic skin by default, nitrile gloves once the "put on gloves" step is done, skin again when the
+    /// scenario restarts. Hand visuals that appear later (switching between hands and controllers) are picked up
+    /// on the fly.
+    /// The template's stylised hand shader is driven every frame by XRI affordance components; with a Lit skin
+    /// material those would log missing-property errors, so they are switched off on the hand visuals.
     /// </summary>
     public class GloveVisual : MonoBehaviour
     {
         [SerializeField] ScenarioRunner runner;
         [SerializeField] string gloveStepId = "gloves";
         [SerializeField] Material gloveMaterial;
+        [Tooltip("Realistic skin for bare hands. Empty = keep the template's hand look.")]
+        [SerializeField] Material skinMaterial;
 
-        readonly Dictionary<Renderer, Material[]> _original = new Dictionary<Renderer, Material[]>();
         bool _gloved;
+        readonly HashSet<Transform> _affordancesOff = new HashSet<Transform>();
 
-        public void Bind(ScenarioRunner scenario, Material glove)
+        public void Bind(ScenarioRunner scenario, Material glove, Material skin)
         {
             runner = scenario;
             gloveMaterial = glove;
+            skinMaterial = skin;
         }
 
         void OnEnable()
@@ -38,6 +45,8 @@ namespace HSE.Training
             runner.StepCompleted -= OnStep;
         }
 
+        void Start() => Apply();
+
         void OnStarted(ScenarioRunner _) => SetGloves(false);
 
         void OnStep(ScenarioStep step)
@@ -49,61 +58,47 @@ namespace HSE.Training
 
         void LateUpdate()
         {
-            // Hand visuals can be created/enabled after the gloves went on (switching from controllers to hands).
-            if (_gloved && Time.frameCount % 30 == 0) Apply();
+            // Hand visuals can be created/enabled later (switching between controllers and hands).
+            if (Time.frameCount % 30 == 0) Apply();
         }
 
         public void SetGloves(bool on)
         {
             _gloved = on;
-            if (on) Apply();
-            else
-            {
-                foreach (var kv in _original) if (kv.Key) kv.Key.sharedMaterials = kv.Value;
-                _original.Clear();
-            }
+            Apply();
         }
 
         void Apply()
         {
-            if (!gloveMaterial) return;
+            var target = _gloved ? gloveMaterial : skinMaterial;
+            if (!target) return;
             foreach (var r in HandRenderers())
             {
-                if (_original.ContainsKey(r)) continue;
-                _original[r] = r.sharedMaterials;
-                r.sharedMaterials = r.sharedMaterials.Length == 0
-                    ? new[] { gloveMaterial }
-                    : r.sharedMaterials.Select(GloveFor).ToArray();
+                DisableAffordances(r.transform);
+                var mats = r.sharedMaterials;
+                if (mats.Length > 0 && mats.All(m => m == target)) continue;
+                r.sharedMaterials = Enumerable.Repeat(target, Mathf.Max(1, mats.Length)).ToArray();
             }
         }
 
-        // The XRI hand shader has finger/edge colours that the hand's affordance system animates every frame, so a
-        // plain Lit material makes it log errors. Keep that shader and just tint it the glove colour.
-        readonly Dictionary<Material, Material> _tinted = new Dictionary<Material, Material>();
-
-        Material GloveFor(Material source)
+        /// <summary>Turns off the XRI affordance providers/receivers that recolour the stylised hand shader.</summary>
+        void DisableAffordances(Transform renderer)
         {
-            if (!source || !source.HasProperty("_MainColor")) return gloveMaterial;
-            if (_tinted.TryGetValue(source, out var m) && m) return m;
-            var c = gloveMaterial.HasProperty("_BaseColor") ? gloveMaterial.GetColor("_BaseColor") : gloveMaterial.color;
-            c.a = 1f;
-            m = new Material(source) { name = source.name + " (Glove)" };
-            m.SetColor("_MainColor", c);
-            if (m.HasProperty("_Color")) m.SetColor("_Color", new Color(c.r * 1.3f, c.g * 1.3f, c.b * 1.3f, 1f));
-            if (m.HasProperty("_Color_1")) m.SetColor("_Color_1", new Color(c.r * 0.7f, c.g * 0.7f, c.b * 0.7f, 1f));
-            _tinted[source] = m;
-            return m;
+            var root = VisualRoot(renderer);
+            if (!root || !_affordancesOff.Add(root)) return;
+            foreach (var b in root.GetComponentsInChildren<MonoBehaviour>(true))
+                if (b && b.GetType().Name.Contains("Affordance")) b.enabled = false;
         }
 
         static IEnumerable<Renderer> HandRenderers() =>
             FindObjectsByType<SkinnedMeshRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None)
-                .Where(r => IsHandVisual(r.transform));
+                .Where(r => VisualRoot(r.transform));
 
-        static bool IsHandVisual(Transform t)
+        static Transform VisualRoot(Transform t)
         {
             for (; t; t = t.parent)
-                if (t.name.Contains("Hand") && t.name.Contains("Visual")) return true;
-            return false;
+                if (t.name.Contains("Hand") && t.name.Contains("Visual")) return t;
+            return null;
         }
     }
 }
