@@ -742,6 +742,28 @@ namespace HSE.EditorTools
             var rig = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
             rig.transform.position = new Vector3(-2.0f, 0, -1.7f);
             rig.transform.rotation = Quaternion.Euler(0, 35, 0);
+            AddControllerHands(rig.transform);
+        }
+
+        /// <summary>Hands instead of controller models when playing with controllers (fingers follow trigger/grip).</summary>
+        static void AddControllerHands(Transform rig)
+        {
+            const string dir = "Assets/Samples/XR Hands/1.8.1/HandVisualizer/Models/";
+            var models = new[] { AssetDatabase.LoadAssetAtPath<GameObject>(dir + "LeftHand.fbx"), AssetDatabase.LoadAssetAtPath<GameObject>(dir + "RightHand.fbx") };
+            if (!models[0] || !models[1])
+            {
+                Debug.LogWarning("[HSE] XR Hands sample hand models not found; controllers keep their own models.");
+                return;
+            }
+            var names = new[] { "Left Controller", "Right Controller" };
+            for (int i = 0; i < 2; i++)
+            {
+                var controller = System.Linq.Enumerable.FirstOrDefault(rig.GetComponentsInChildren<Transform>(true), t => t.name == names[i]);
+                if (!controller) { Debug.LogWarning("[HSE] " + names[i] + " not found in the XR rig."); continue; }
+                var presence = controller.GetComponent<HSE.Training.ControllerHandPresence>();
+                if (!presence) presence = controller.gameObject.AddComponent<HSE.Training.ControllerHandPresence>();
+                presence.Configure(i == 0, models[i], M("Skin"));
+            }
         }
 
         static void AddTeleportArea(GameObject floor)
