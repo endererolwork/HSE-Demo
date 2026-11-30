@@ -665,6 +665,9 @@ namespace HSE.EditorTools
             Vector3 elbowL = new Vector3(0.25f, 0.66f, 0.305f), wristL = new Vector3(0.3f, 0.635f, 0.06f);
             Limb("Forearm_L", leftArm, elbowL, wristL, 0.085f, M("Skin"));
             Sph("Hand_L", leftArm, new Vector3(0.305f, 0.625f, 0.0f), new Vector3(0.08f, 0.035f, 0.11f), M("Skin"));
+
+            // A rigged human (Assets/HSE/ThirdParty/Patient) replaces the simple body when present.
+            PatientModelBuilder.TryAdd(root, elbowR, wristR, elbowL, wristL);
         }
 
         // ------------------------------------------------------------------ lighting & player

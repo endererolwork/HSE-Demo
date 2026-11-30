@@ -23,9 +23,15 @@ namespace HSE.EditorTools
             if (scene.path != ScenePath) return;
 
             var stamp = Object.FindFirstObjectByType<SceneBuildStamp>();
-            if (stamp && stamp.version >= SceneBuildStamp.CurrentVersion) return;
+            // A patient model dropped into Assets/HSE/ThirdParty/Patient also needs a rebuild to appear.
+            bool modelMissing = AssetDatabase.IsValidFolder(PatientModelBuilder.Folder) &&
+                                AssetDatabase.FindAssets("t:Model", new[] { PatientModelBuilder.Folder }).Length > 0 &&
+                                !GameObject.Find("PatientModel");
+            if (stamp && stamp.version >= SceneBuildStamp.CurrentVersion && !modelMissing) return;
 
-            Debug.Log($"[HSE] Patient room is from builder v{(stamp ? stamp.version : 0)}, current is v{SceneBuildStamp.CurrentVersion}. Rebuilding before Play.");
+            Debug.Log(modelMissing
+                ? "[HSE] A patient model was added. Rebuilding the room before Play."
+                : $"[HSE] Patient room is from builder v{(stamp ? stamp.version : 0)}, current is v{SceneBuildStamp.CurrentVersion}. Rebuilding before Play.");
             EditorApplication.isPlaying = false;
             EditorApplication.delayCall += () =>
             {

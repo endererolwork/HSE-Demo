@@ -49,6 +49,9 @@ namespace HSE.EditorTools
             var wristband = Find("Wristband");
             var wristQr = Find("Wristband_QR");
             var patientHead = Find("Head"); // small highlight on the patient instead of the whole bed
+            // With a rigged human on the bed the primitive head is hidden, so the highlight goes on the model.
+            var patientModel = Find("PatientModel");
+            var patientFocus = patientModel ? patientModel.gameObject : patientHead ? patientHead.gameObject : null;
             var handRub = Interactable(Find("HandRubDispenser"));
             var gloves = Interactable(Find("GloveBox_M"));
             var careBoard = Interactable(Find("CareBoard"));
@@ -83,7 +86,7 @@ namespace HSE.EditorTools
             grab.SetItem(pdaGrab);
 
             var approach = Step<ReachLocationStep>("approach", "Go to the patient",
-                "Walk to the right side of the bed.", StepRequirement.Mandatory, 5, HighlightStyle.Hint, patientHead ? patientHead.gameObject : marker);
+                "Walk to the right side of the bed.", StepRequirement.Mandatory, 5, HighlightStyle.Hint, patientFocus ? patientFocus : marker);
             approach.SetLocation(bedside, 0.9f);
             marker.AddComponent<ShowWhileStepActive>().Bind(approach);
 
@@ -96,7 +99,7 @@ namespace HSE.EditorTools
             behaviour.Bind(patientHead, Find("Torso"), new[] { Find("Eye_L"), Find("Eye_R") }, dialogue);
             var greet = Step<GreetingStep>("greeting", "Introduce yourself",
                 "Greet the patient, say who you are and ask for their full name and date of birth.", StepRequirement.Mandatory, 5, HighlightStyle.Hint,
-                patientHead ? patientHead.gameObject : null);
+                patientFocus);
 
             var scan = Step<ScanWristbandStep>("scan_wristband", "Scan the wristband",
                 "Pull the trigger or press SCAN on the PDA and point the laser at the QR code on the patient's right wrist.", StepRequirement.Mandatory, 15, HighlightStyle.Objective,
@@ -134,7 +137,7 @@ namespace HSE.EditorTools
                 "Tourniquet, clean the site, insert the needle, fill the tubes for the ordered tests, release the tourniquet, withdraw, dispose of the needle, cover the site.",
                 StepRequirement.Mandatory, 25, HighlightStyle.Objective);
             var consent = ChildStep<ConsentStep>(blood, "consent", "Explain and get consent", "Explain the blood test to the patient and ask for verbal consent.",
-                patientHead ? patientHead.gameObject : null);
+                patientFocus);
             ProcedureStep P(string id, string title, string instr, string evt, Transform target)
             {
                 var s = ChildStep<ProcedureStep>(blood, id, title, instr, target ? target.gameObject : null);
@@ -243,7 +246,7 @@ namespace HSE.EditorTools
             panel.transform.rotation = Quaternion.Euler(0, 35, 0);
             panel.Bind(runner);
 
-            PrepareHighlights(pda ? pda.gameObject : null, patientHead ? patientHead.gameObject : null);
+            PrepareHighlights(pda ? pda.gameObject : null, patientFocus);
 
             // Patient for this session: random from the roster; drives the wristband, figure look and step checks.
             var roster = root.AddComponent<PatientRoster>();

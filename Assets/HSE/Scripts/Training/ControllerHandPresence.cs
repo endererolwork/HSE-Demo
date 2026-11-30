@@ -10,7 +10,7 @@ namespace HSE.Training
     /// finger, grip curls the other three, touching a face button / thumbstick lowers the thumb.
     /// Sits on the rig's "Left Controller" / "Right Controller" object, which the template switches off while hands
     /// are tracked, so tracked hands and controller hands never show at the same time.
-    /// Offsets are in the controller's grip frame (Unity: +Z along the closed fist, +X to the right, +Y up)
+    /// Offsets are in the controller frame (Unity: +Z where the controller points, +X to the right, +Y up)
     /// and can be tuned in the inspector during Play.
     /// </summary>
     public class ControllerHandPresence : MonoBehaviour
@@ -21,7 +21,7 @@ namespace HSE.Training
         [SerializeField] Material fallbackMaterial;
 
         [Header("Placement in the grip frame (metres / degrees)")]
-        [SerializeField] Vector3 wristOffset = new Vector3(0.035f, 0.075f, -0.01f);
+        [SerializeField] Vector3 wristOffset = new Vector3(0.015f, -0.02f, -0.07f);
         [SerializeField] Vector3 extraRotation = Vector3.zero;
 
         [Header("Finger curl (degrees per joint at full press)")]
@@ -46,7 +46,7 @@ namespace HSE.Training
             leftHand = isLeft;
             handModel = model;
             fallbackMaterial = fallback;
-            wristOffset = new Vector3(isLeft ? -0.035f : 0.035f, 0.075f, -0.01f);
+            wristOffset = new Vector3(isLeft ? -0.015f : 0.015f, -0.02f, -0.07f);
         }
 
         void OnEnable()
@@ -124,7 +124,9 @@ namespace HSE.Training
             foreach (var (t, rest) in _bones) t.localRotation = rest;
 
             var gripRot = transform.rotation;
-            Vector3 forward = gripRot * Vector3.down;                                 // wrist -> knuckles
+            // Arm along the controller: knuckles point where the controller points, thumb on top,
+            // back of the hand facing outwards (left hand to the left, right hand to the right).
+            Vector3 forward = gripRot * Vector3.forward;                              // wrist -> knuckles
             Vector3 up = gripRot * (leftHand ? Vector3.left : Vector3.right);         // back of the hand
             var wristRot = Quaternion.LookRotation(forward, up) * Quaternion.Euler(extraRotation);
             _wrist.SetPositionAndRotation(transform.TransformPoint(wristOffset), wristRot);
