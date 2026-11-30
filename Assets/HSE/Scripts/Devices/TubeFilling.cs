@@ -48,6 +48,7 @@ namespace HSE.Devices
                 if (!t || !Touching(t.transform.position, holder)) continue;
                 _fill.TryGetValue(t, out var level);
                 if (level >= 1f) continue;
+                if (level <= 0f) ClinicalEvents.RaiseProcedure("tube_engaged:" + t.name); // tube pushed onto the holder
                 level = Mathf.Min(1f, level + Time.deltaTime / fillSeconds);
                 _fill[t] = level;
                 SetLevel(t, level);

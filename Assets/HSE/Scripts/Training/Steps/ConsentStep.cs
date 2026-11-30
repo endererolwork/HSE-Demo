@@ -35,6 +35,7 @@ namespace HSE.Training.Steps
                 ReportMistake(Loc.T("mistake.consent"));
                 return;
             }
+            ClinicalEvents.RaiseProcedure("consent_asked"); // the nurse says it out loud (NurseVoice)
             if (TrainingBranch.Current == Branch.ConsentRefused)
             {
                 _dialogue.Say(Loc.T("reply.refuse"), 6f);
