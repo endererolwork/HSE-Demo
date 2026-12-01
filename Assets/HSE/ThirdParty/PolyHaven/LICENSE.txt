@@ -1,2 +1,3 @@
 ﻿Assets in this folder come from Poly Haven (https://polyhaven.com) and are licensed CC0 (public domain).
-interior_tiles, long_white_tiles, ceiling_interior, oak_veneer_01, fabric_leather_02 (1K textures), wheelchair_01 (1K model).
+2K textures: laminate_floor_02, plastered_wall_04, ceiling_interior, cotton_jersey, leather_white, oak_veneer_01, long_white_tiles, fabric_leather_02.
+Model: wheelchair_01 (mesh from the 1K FBX, 2K diffuse and normal maps).

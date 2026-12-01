@@ -20,13 +20,14 @@ namespace HSE.EditorTools
             public string LabComment;
             public string[] Orders;
             public Color Skin, Hair, Gown;
+            public string Model;
         }
 
         static readonly Spec[] Specs =
         {
             new Spec
             {
-                File = "Patient_PeterGlynne", Name = "Peter Glynne", Dob = "14.03.1958", Mrn = "20460718", Gender = "Male",
+                File = "Patient_PeterGlynne", Model = "Men", Name = "Peter Glynne", Dob = "14.03.1958", Mrn = "20460718", Gender = "Male",
                 Physician = "VR Doctor 1", Diagnosis = "Community-acquired pneumonia, day 3 of antibiotics",
                 Problems = "Right lower lobe pneumonia, IV antibiotics day 3. Needs 2 L/min oxygen. Productive cough.",
                 Diet = "Normal diet, encourage fluids", Mobility = "Independent", Falls = "Low",
@@ -44,7 +45,7 @@ namespace HSE.EditorTools
             },
             new Spec
             {
-                File = "Patient_EnderErol", Name = "Ender Erol", Dob = "02.07.1994", Mrn = "20511342", Gender = "Male",
+                File = "Patient_EnderErol", Model = "Men2", Name = "Ender Erol", Dob = "02.07.1994", Mrn = "20511342", Gender = "Male",
                 Physician = "VR Doctor 2", Diagnosis = "Type 1 diabetes, poorly controlled blood glucose",
                 Problems = "High blood glucose for 3 days, insulin being adjusted. Check ketones. Hypo awareness.",
                 Diet = "Diabetic diet, carbohydrate counted", Mobility = "Independent", Falls = "Low",
@@ -62,7 +63,7 @@ namespace HSE.EditorTools
             },
             new Spec
             {
-                File = "Patient_AliErol", Name = "Ali Erol", Dob = "21.11.1961", Mrn = "20398805", Gender = "Male",
+                File = "Patient_AliErol", Model = "Men2", Name = "Ali Erol", Dob = "21.11.1961", Mrn = "20398805", Gender = "Male",
                 Physician = "VR Doctor 1", Diagnosis = "Atrial fibrillation on warfarin, INR monitoring",
                 Problems = "Atrial fibrillation, fast rate at times. Warfarin: INR target 2-3. Bruising on arms - watch for bleeding.",
                 Diet = "Normal diet, consistent vitamin K", Mobility = "Walks with stick", Falls = "Medium",
@@ -80,7 +81,7 @@ namespace HSE.EditorTools
             },
             new Spec
             {
-                File = "Patient_MargaretHughes", Name = "Margaret Hughes", Dob = "09.05.1947", Mrn = "20277610", Gender = "Female",
+                File = "Patient_MargaretHughes", Model = "Women", Name = "Margaret Hughes", Dob = "09.05.1947", Mrn = "20277610", Gender = "Female",
                 Physician = "VR Doctor 3", Diagnosis = "Urinary tract infection with fever",
                 Problems = "Urinary infection with fever and new confusion at night. Reduced fluid intake. Kidney function to watch.",
                 Diet = "Soft diet, fluid chart 2 L/day", Mobility = "Assist x2, frame", Falls = "High",
@@ -98,7 +99,7 @@ namespace HSE.EditorTools
             },
             new Spec
             {
-                File = "Patient_SamuelOkafor", Name = "Samuel Okafor", Dob = "30.01.1979", Mrn = "20633157", Gender = "Male",
+                File = "Patient_SamuelOkafor", Model = "Men", Name = "Samuel Okafor", Dob = "30.01.1979", Mrn = "20633157", Gender = "Male",
                 Physician = "VR Doctor 2", Diagnosis = "Jaundice, suspected liver disease",
                 Problems = "Yellow skin and eyes, tired, itching. Liver scan booked. Watch for confusion and bleeding.",
                 Diet = "Low salt diet", Mobility = "Independent", Falls = "Low",
@@ -148,6 +149,7 @@ namespace HSE.EditorTools
                 p.skinTone = s.Skin;
                 p.hairColor = s.Hair;
                 p.gownColor = s.Gown;
+                p.bodyModel = s.Model;
                 p.problems = s.Problems;
                 p.diet = s.Diet;
                 p.mobility = s.Mobility;

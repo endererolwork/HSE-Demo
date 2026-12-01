@@ -49,6 +49,9 @@ namespace HSE.EditorTools
             var wristband = Find("Wristband");
             var wristQr = Find("Wristband_QR");
             var patientHead = Find("Head"); // small highlight on the patient instead of the whole bed
+            // With a rigged human on the bed the primitive head is hidden, so the highlight goes on the model.
+            var patientModel = Find(PatientModelBuilder.ContainerName);
+            var patientFocus = patientModel ? patientModel.gameObject : patientHead ? patientHead.gameObject : null;
             var handRub = Interactable(Find("HandRubDispenser"));
             var gloves = Interactable(Find("GloveBox_M"));
             var careBoard = Interactable(Find("CareBoard"));
@@ -83,7 +86,7 @@ namespace HSE.EditorTools
             grab.SetItem(pdaGrab);
 
             var approach = Step<ReachLocationStep>("approach", "Go to the patient",
-                "Walk to the right side of the bed.", StepRequirement.Mandatory, 5, HighlightStyle.Hint, patientHead ? patientHead.gameObject : marker);
+                "Walk to the right side of the bed.", StepRequirement.Mandatory, 5, HighlightStyle.Hint, patientFocus ? patientFocus : marker);
             approach.SetLocation(bedside, 0.9f);
             marker.AddComponent<ShowWhileStepActive>().Bind(approach);
 
@@ -96,7 +99,7 @@ namespace HSE.EditorTools
             behaviour.Bind(patientHead, Find("Torso"), new[] { Find("Eye_L"), Find("Eye_R") }, dialogue);
             var greet = Step<GreetingStep>("greeting", "Introduce yourself",
                 "Greet the patient, say who you are and ask for their full name and date of birth.", StepRequirement.Mandatory, 5, HighlightStyle.Hint,
-                patientHead ? patientHead.gameObject : null);
+                patientFocus);
 
             var scan = Step<ScanWristbandStep>("scan_wristband", "Scan the wristband",
                 "Pull the trigger or press SCAN on the PDA and point the laser at the QR code on the patient's right wrist.", StepRequirement.Mandatory, 15, HighlightStyle.Objective,
@@ -130,11 +133,16 @@ namespace HSE.EditorTools
             var draw = SetupBloodDraw(Find("UpperBody"), Find("RightArm"));
             root.AddComponent<BloodDrawSession>();
             root.AddComponent<TubeFillNotice>();
+            // Sounds: procedure SFX where they happen, the nurse's voice lines, the monitor's heartbeat beep.
+            root.AddComponent<HSE.Training.Audio.ProcedureSounds>();
+            root.AddComponent<HSE.Training.Audio.NurseVoice>();
+            var beeperHost = Find("VitalsMonitor");
+            if (beeperHost && !beeperHost.GetComponent<HSE.Training.Audio.MonitorBeeper>()) beeperHost.gameObject.AddComponent<HSE.Training.Audio.MonitorBeeper>();
             var blood = Step<CompositeStep>("blood_draw", "Take the blood sample",
                 "Tourniquet, clean the site, insert the needle, fill the tubes for the ordered tests, release the tourniquet, withdraw, dispose of the needle, cover the site.",
                 StepRequirement.Mandatory, 25, HighlightStyle.Objective);
             var consent = ChildStep<ConsentStep>(blood, "consent", "Explain and get consent", "Explain the blood test to the patient and ask for verbal consent.",
-                patientHead ? patientHead.gameObject : null);
+                patientFocus);
             ProcedureStep P(string id, string title, string instr, string evt, Transform target)
             {
                 var s = ChildStep<ProcedureStep>(blood, id, title, instr, target ? target.gameObject : null);
@@ -153,11 +161,11 @@ namespace HSE.EditorTools
             var drawSteps = new ScenarioStep[]
             {
                 consent,
-                P("apply_tourniquet", "Apply the tourniquet", "Put the tourniquet on the upper arm, above the elbow.", "tourniquet_on", draw.Tourniquet),
+                P("apply_tourniquet", "Apply the tourniquet", "Take the tourniquet band from the tray and slide it onto the blue ring on the upper arm, just above the elbow.", "tourniquet_on", draw.Tourniquet),
                 P("clean_site", "Clean the site", "Wipe the inside of the elbow with an alcohol swab and let it dry.", "site_cleaned", draw.Swab),
                 P("insert_needle", "Insert the needle", "Pick up the holder and touch the needle tip to the blue hologram on the inside of the elbow. The needle goes in by itself and stays in the vein.", "needle_in", draw.Holder),
                 FillTubes(),
-                P("release_tourniquet", "Release the tourniquet", "Remove the tourniquet before taking the needle out.", "tourniquet_off", draw.Tourniquet),
+                P("release_tourniquet", "Release the tourniquet", "Before taking the needle out, grab the tourniquet at the amber ring and pull it off the arm.", "tourniquet_off", draw.Tourniquet),
                 P("withdraw_needle", "Withdraw the needle", "Grab the holder and pull the needle out of the arm.", "needle_out", draw.Holder),
                 P("dispose_needle", "Dispose of the needle", "Put the needle straight into the sharps container.", "needle_disposed", draw.Sharps),
                 P("cover_site", "Cover the site", "Press gauze on the puncture site.", "site_covered", draw.Gauze),
@@ -165,6 +173,8 @@ namespace HSE.EditorTools
             blood.SetChildren(drawSteps, CompositeStep.Order.InSequence);
             if (draw.NeedleGhost) draw.NeedleGhost.AddComponent<ShowWhileStepActive>().Bind(drawSteps[3]);
             if (draw.TubeGhost) draw.TubeGhost.AddComponent<ShowWhileStepActive>().Bind(drawSteps[4]);
+            if (draw.TourniquetGhost) draw.TourniquetGhost.AddComponent<ShowWhileStepActive>().Bind(drawSteps[1]);
+            if (draw.TourniquetReleaseGhost) draw.TourniquetReleaseGhost.AddComponent<ShowWhileStepActive>().Bind(drawSteps[5]);
 
             // ---------------- GDD 5: verify identity again, print and apply labels
             var spec = SetupSpecimenHandling(root.transform);
@@ -243,7 +253,7 @@ namespace HSE.EditorTools
             panel.transform.rotation = Quaternion.Euler(0, 35, 0);
             panel.Bind(runner);
 
-            PrepareHighlights(pda ? pda.gameObject : null, patientHead ? patientHead.gameObject : null);
+            PrepareHighlights(pda ? pda.gameObject : null, patientFocus);
 
             // Patient for this session: random from the roster; drives the wristband, figure look and step checks.
             var roster = root.AddComponent<PatientRoster>();
@@ -251,7 +261,7 @@ namespace HSE.EditorTools
             roster.Configure(patients, wristQr ? wristQr.GetComponent<ScannableCode>() : null, figureRoots);
 
             var gloveVisual = root.AddComponent<GloveVisual>();
-            gloveVisual.Bind(runner, GloveMaterial());
+            gloveVisual.Bind(runner, GloveMaterial(), HandSkinMaterial());
 
             // "Next patient" on the results screen restarts with a different patient.
             root.AddComponent<ScenarioSession>().Bind(runner, roster, pda, panel);
@@ -359,7 +369,7 @@ namespace HSE.EditorTools
             return go;
         }
 
-        struct DrawKit { public Transform Tourniquet, Swab, Holder, Rack, Sharps, Gauze; public GameObject NeedleGhost, TubeGhost; }
+        struct DrawKit { public Transform Tourniquet, Swab, Holder, Rack, Sharps, Gauze; public GameObject NeedleGhost, TubeGhost, TourniquetGhost, TourniquetReleaseGhost; }
 
         static XRGrabInteractable MakeGrab(Transform t)
         {
@@ -407,11 +417,15 @@ namespace HSE.EditorTools
                 var sock = new GameObject("TourniquetSocket");
                 sock.transform.SetParent(upperBody, false);
                 sock.transform.localPosition = new Vector3(-0.25f, 0.15f, 0.13f);
-                sock.transform.localRotation = Quaternion.Euler(0, 90, 0);
+                sock.transform.localRotation = Quaternion.identity; // band axis along the arm, like the BP cuff
+                sock.AddComponent<ArmAnchor>().Configure("RightArm", "RightForeArm", 0.78f); // just above the elbow on a rigged body
                 var c = sock.AddComponent<SphereCollider>();
                 c.isTrigger = true;
                 c.radius = 0.09f;
                 sock.AddComponent<ProcedureSocket>().Configure(tourniquet.gameObject, "tourniquet_on", "tourniquet_off");
+                // Where it goes (blue) and, later, which band to take off (amber).
+                kit.TourniquetGhost = RingGhost(sock.transform, "TourniquetGhost", 0.112f, HologramMaterial());
+                kit.TourniquetReleaseGhost = RingGhost(sock.transform, "TourniquetReleaseGhost", 0.13f, GuideMaterial("HologramAmber", new Color(1f, 0.72f, 0.15f, 0.4f), true));
             }
 
             if (site && swab) site.gameObject.AddComponent<ProximityTrigger>().Configure(swab, null, site, 0.06f, 1.2f, "site_cleaned");
@@ -491,6 +505,15 @@ namespace HSE.EditorTools
 
         static Material HologramMaterial() => GuideMaterial("Hologram", new Color(0.25f, 0.9f, 1f, 0.35f), true);
 
+        /// <summary>A see-through band around the arm showing where a band goes (axis = parent's Z).</summary>
+        static GameObject RingGhost(Transform parent, string name, float diameter, Material m)
+        {
+            var root = new GameObject(name).transform;
+            root.SetParent(parent, false);
+            Part(root, "Ring", PrimitiveType.Cylinder, Vector3.zero, new Vector3(diameter, 0.016f, diameter), m).transform.localRotation = Quaternion.Euler(90, 0, 0);
+            return root.gameObject;
+        }
+
         /// <summary>A see-through copy of the vacutainer holder showing where and how the needle goes in.</summary>
         static GameObject HologramHolder(Transform pose)
         {
@@ -542,6 +565,7 @@ namespace HSE.EditorTools
                 trigger.isTrigger = true;
                 trigger.radius = 0.11f;
                 socketGo.AddComponent<CuffSocket>().Bind(cuff.gameObject);
+                socketGo.AddComponent<ArmAnchor>().Configure("RightArm", "RightForeArm", 0.42f); // mid upper arm on a rigged body
             }
 
             if (!monitor) return null;
@@ -660,6 +684,50 @@ namespace HSE.EditorTools
             return m;
         }
 
+
+        /// <summary>Realistic skin for the trainee's bare hands (textures baked by Tools/Blender/bake_hand_skin.py).</summary>
+        static Material HandSkinMaterial()
+        {
+            const string dir = "Assets/HSE/Textures/Hands/";
+            const string path = "Assets/HSE/Materials/Guide/HandSkin.mat";
+            var albedo = SkinTexture(dir + "HandSkin_Albedo.png", false);
+            var normal = SkinTexture(dir + "HandSkin_Normal.png", true);
+            if (!albedo) return null;
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (!m)
+            {
+                GuideMaterial("GuideArrow", new Color(1f, 0.78f, 0.1f, 1f), false); // makes sure the folder exists
+                m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                AssetDatabase.CreateAsset(m, path);
+            }
+            m.SetTexture("_BaseMap", albedo);
+            m.SetColor("_BaseColor", Color.white);
+            if (normal)
+            {
+                m.SetTexture("_BumpMap", normal);
+                m.SetFloat("_BumpScale", 0.6f);
+                m.EnableKeyword("_NORMALMAP");
+            }
+            m.SetFloat("_Metallic", 0f);
+            m.SetFloat("_Smoothness", 0.42f); // soft skin sheen
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        static Texture2D SkinTexture(string path, bool normal)
+        {
+            if (!(AssetImporter.GetAtPath(path) is TextureImporter imp)) return null;
+            var type = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+            if (imp.textureType != type || imp.maxTextureSize != 2048)
+            {
+                imp.textureType = type;
+                imp.sRGBTexture = !normal;
+                imp.maxTextureSize = 2048;
+                imp.anisoLevel = 4;
+                imp.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
         static Material GloveMaterial()
         {
             const string path = "Assets/HSE/Materials/Guide/NitrileGlove.mat";

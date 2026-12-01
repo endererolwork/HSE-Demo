@@ -32,6 +32,7 @@ namespace HSE.Training.Steps
                 ReportMistake(Loc.T("mistake.introduce"));
                 return;
             }
+            ClinicalEvents.RaiseProcedure("nurse_greeted"); // the nurse says it out loud (NurseVoice)
             var p = ActivePatient.Current;
             _dialogue.Say(p ? Loc.F("reply.greet", p.fullName, p.dateOfBirth) : Loc.T("reply.hello"), 6f);
             Complete();

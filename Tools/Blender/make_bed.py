@@ -51,15 +51,13 @@ pivot = h.empty("HeadSectionPivot", (0, 0.3, 0.5))
 pivot.rotation_euler = (h.math.radians(20), 0, 0)
 h.slab("Mattress_Head", "Mattress", 0.9, 0.75, 0.16, 0.06, (0, 0.375, 0), bevel=0.035, bevel_seg=4, parent=pivot)
 h.slab("Sheet_Head", "Sheet", 0.925, 0.77, 0.012, 0.06, (0, 0.375, 0.085), bevel=0.005, parent=pivot)
-h.soft_box("Pillow", "Sheet", (0.62, 0.34, 0.12), (0, 0.58, 0.145), parent=pivot)
+h.soft_box("Pillow", "Sheet", (0.62, 0.32, 0.075), (0, 0.6, 0.125), parent=pivot)
 
-h.slab("Blanket", "Blanket", 0.96, 0.9, 0.05, 0.03, (0, -0.6, 0.615), bevel=0.022, bevel_seg=4)
+# Blanket tented over the legs (a rigged patient lies under it; the simple figure has no legs).
+h.soft_box("Blanket", "Blanket", (0.97, 0.96, 0.34), (0, -0.585, 0.72))
 for sx in (-1, 1):
-    h.slab("BlanketDrape", "Blanket", 0.014, 0.9, 0.26, 0.006, (sx * 0.478, -0.6, 0.5), bevel=0.002)
-    h.soft_box("LegBump", "Blanket", (0.17, 0.85, 0.08), (sx * 0.11, -0.58, 0.64))
-    h.soft_box("FootBump", "Blanket", (0.14, 0.16, 0.12), (sx * 0.12, -0.92, 0.68))
-h.soft_box("BlanketFold", "Sheet", (0.97, 0.17, 0.045), (0, -0.155, 0.645))
-h.slab("BlanketFootDrape", "Blanket", 0.96, 0.014, 0.2, 0.006, (0, -1.048, 0.53), bevel=0.002)
+    h.slab("BlanketDrape", "Blanket", 0.014, 0.9, 0.36, 0.006, (sx * 0.484, -0.6, 0.48), bevel=0.002)
+h.slab("BlanketFootDrape", "Blanket", 0.97, 0.014, 0.36, 0.006, (0, -1.058, 0.48), bevel=0.002)
 
 # ---------------------------------------------------------------- head and foot boards
 h.slab("Headboard", "PlasticWhite", 1.0, 0.58, 0.05, 0.1, (0, 1.075, 0.75), rot=(90, 0, 0), bevel=0.014)

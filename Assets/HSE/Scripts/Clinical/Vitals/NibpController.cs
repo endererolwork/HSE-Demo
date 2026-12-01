@@ -31,7 +31,11 @@ namespace HSE.Clinical.Vitals
         void Awake()
         {
             _audio = gameObject.AddComponent<AudioSource>();
-            _audio.spatialBlend = 1f;
+            _audio.spatialBlend = 0.75f; // clearly audible at the bedside
+            _audio.volume = 1f;
+            _audio.minDistance = 1.5f;
+            _audio.maxDistance = 8f;
+            _audio.rolloffMode = AudioRolloffMode.Linear;
             _audio.playOnAwake = false;
             if (!pumpSound) pumpSound = MakePumpHum();
         }
@@ -113,7 +117,9 @@ namespace HSE.Clinical.Vitals
             for (int i = 0; i < n; i++)
             {
                 float t = i / (float)rate;
-                data[i] = (Mathf.Sin(2 * Mathf.PI * 95 * t) * 0.5f + Mathf.Sin(2 * Mathf.PI * 190 * t) * 0.25f) * 0.25f;
+                // Louder motor with a little rattle so the inflation is clearly heard.
+                data[i] = (Mathf.Sin(2 * Mathf.PI * 95 * t) * 0.5f + Mathf.Sin(2 * Mathf.PI * 190 * t) * 0.25f) * 0.6f
+                          + Mathf.Sign(Mathf.Sin(2 * Mathf.PI * 47.5f * t)) * 0.07f;
             }
             var clip = AudioClip.Create("NibpPump", n, 1, rate, false);
             clip.SetData(data, 0);

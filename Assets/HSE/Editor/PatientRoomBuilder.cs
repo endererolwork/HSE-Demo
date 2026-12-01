@@ -230,6 +230,10 @@ namespace HSE.EditorTools
                 Box("Deck", col, new Vector3(0, 0.45f, 0), new Vector3(0.96f, 0.3f, 2.04f), M("PlasticGray")).GetComponent<MeshRenderer>().enabled = false;
                 Box("Headboard", col, new Vector3(0, 0.75f, 1.075f), new Vector3(1.0f, 0.58f, 0.05f), M("PlasticGray")).GetComponent<MeshRenderer>().enabled = false;
                 Box("Footboard", col, new Vector3(0, 0.65f, -1.075f), new Vector3(1.0f, 0.44f, 0.05f), M("PlasticGray")).GetComponent<MeshRenderer>().enabled = false;
+                // Things put down on the bed rest on the raised head section and on the blanket, not inside them.
+                var headCol = Group("Colliders", headPivot.transform, Vector3.zero).transform;
+                Box("HeadMattress", headCol, new Vector3(0, 0.0f, 0.375f), new Vector3(0.9f, 0.19f, 0.75f), M("PlasticGray")).GetComponent<MeshRenderer>().enabled = false;
+                Box("Blanket", col, new Vector3(0, 0.72f, -0.58f), new Vector3(0.94f, 0.32f, 0.9f), M("PlasticGray")).GetComponent<MeshRenderer>().enabled = false;
                 return;
             }
             Box("UnderFrame", t, new Vector3(0, 0.12f, 0), new Vector3(0.7f, 0.08f, 1.6f), M("DarkMetal"));
@@ -276,7 +280,7 @@ namespace HSE.EditorTools
 
         static void BuildNurseStool(Transform t)
         {
-            if (UseModel(t, "Furniture/NurseStool", (new Vector3(0, 0.3f, 0), new Vector3(0.5f, 0.6f, 0.5f)))) return;
+            if (UseModel(t, "Furniture/NurseStool")) return; // no collider: it only got in the way of rays and hands
             Star(t, 0.06f, 5, 0.28f, M("DarkMetal"));
             Cyl("GasLift", t, new Vector3(0, 0.28f, 0), 0.05f, 0.38f, M("Metal"));
             Box("Mechanism", t, new Vector3(0, 0.47f, 0), new Vector3(0.16f, 0.04f, 0.16f), M("DarkMetal"));
@@ -591,7 +595,14 @@ namespace HSE.EditorTools
                 Cyl("Cap", tube, new Vector3(0, 0.058f, 0), 0.02f, 0.022f, M(caps[i]));
             }
 
-            Box("Tourniquet", items, new Vector3(-0.08f, 0.024f, -0.08f), new Vector3(0.26f, 0.005f, 0.025f), M("CuffBlue"));
+            // Elastic tourniquet: a closed band (axis = local Z) that slips over the arm like the BP cuff; lies flat on the tray.
+            var tourniquet = Group("Tourniquet", items, new Vector3(-0.125f, 0.04f, -0.085f)).transform;
+            tourniquet.localRotation = Quaternion.Euler(90, 0, 0);
+            NoCol(Cyl("Band", tourniquet, Vector3.zero, 0.105f, 0.028f, M("CuffBlue"), new Vector3(90, 0, 0)));
+            NoCol(Cyl("BandInner", tourniquet, Vector3.zero, 0.096f, 0.03f, M("Black"), new Vector3(90, 0, 0)));
+            NoCol(Box("Buckle", tourniquet, new Vector3(0, 0.054f, 0), new Vector3(0.03f, 0.012f, 0.034f), M("PlasticGray")));
+            var tqCol = tourniquet.gameObject.AddComponent<BoxCollider>();
+            tqCol.size = new Vector3(0.11f, 0.11f, 0.04f);
             for (int i = 0; i < 3; i++)
                 Box("AlcoholSwab_" + i, items, new Vector3(0.0f + i * 0.0f, 0.024f + i * 0.004f, 0.0f + i * 0.004f), new Vector3(0.045f, 0.004f, 0.045f), M("SwabPacket"));
             Box("Gauze", items, new Vector3(-0.24f, 0.026f, -0.08f), new Vector3(0.06f, 0.01f, 0.06f), M("Sheet"));
@@ -665,6 +676,9 @@ namespace HSE.EditorTools
             Vector3 elbowL = new Vector3(0.25f, 0.66f, 0.305f), wristL = new Vector3(0.3f, 0.635f, 0.06f);
             Limb("Forearm_L", leftArm, elbowL, wristL, 0.085f, M("Skin"));
             Sph("Hand_L", leftArm, new Vector3(0.305f, 0.625f, 0.0f), new Vector3(0.08f, 0.035f, 0.11f), M("Skin"));
+
+            // A rigged human (Assets/HSE/ThirdParty/Patient) replaces the simple body when present.
+            PatientModelBuilder.TryAdd(root, elbowR, wristR, elbowL, wristL);
         }
 
         // ------------------------------------------------------------------ lighting & player
@@ -672,9 +686,9 @@ namespace HSE.EditorTools
         static void BuildLighting(Transform p)
         {
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.62f, 0.66f, 0.72f);
-            RenderSettings.ambientEquatorColor = new Color(0.52f, 0.52f, 0.5f);
-            RenderSettings.ambientGroundColor = new Color(0.28f, 0.27f, 0.26f);
+            RenderSettings.ambientSkyColor = new Color(0.76f, 0.79f, 0.84f);
+            RenderSettings.ambientEquatorColor = new Color(0.64f, 0.63f, 0.61f);
+            RenderSettings.ambientGroundColor = new Color(0.38f, 0.36f, 0.34f);
             RenderSettings.fog = false;
 
             var sunGo = new GameObject("Sun");
@@ -683,14 +697,15 @@ namespace HSE.EditorTools
             var sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.color = new Color(1f, 0.94f, 0.84f);
-            sun.intensity = 1.6f;
+            sun.intensity = 1.9f;
             sun.shadows = LightShadows.Soft;
             sun.shadowStrength = 0.85f;
             RenderSettings.sun = sun;
 
-            PointLight(p, "CeilingLight_Bed", new Vector3(BedX, RoomH - 0.3f, 1.0f), 1.4f, 5.5f);
-            PointLight(p, "CeilingLight_Entry", new Vector3(-1.5f, RoomH - 0.3f, -1.2f), 1.1f, 5f);
-            PointLight(p, "CeilingLight_Window", new Vector3(1.8f, RoomH - 0.3f, -1.0f), 0.6f, 4f);
+            PointLight(p, "CeilingLight_Bed", new Vector3(BedX, RoomH - 0.3f, 1.0f), 2.0f, 6f);
+            PointLight(p, "CeilingLight_Bedside", new Vector3(BedX - 0.9f, RoomH - 0.3f, -0.2f), 1.4f, 5f); // nurse side: arm, trolley, PDA
+            PointLight(p, "CeilingLight_Entry", new Vector3(-1.5f, RoomH - 0.3f, -1.2f), 1.6f, 5.5f);
+            PointLight(p, "CeilingLight_Window", new Vector3(1.8f, RoomH - 0.3f, -1.0f), 1.0f, 4.5f);
 
             var spotGo = new GameObject("ReadingLight");
             spotGo.transform.SetParent(p, false);
@@ -699,7 +714,7 @@ namespace HSE.EditorTools
             var spot = spotGo.AddComponent<Light>();
             spot.type = LightType.Spot;
             spot.color = new Color(1f, 0.9f, 0.78f);
-            spot.intensity = 1.2f;
+            spot.intensity = 1.6f;
             spot.range = 3f;
             spot.spotAngle = 90f;
             spot.innerSpotAngle = 40f;
@@ -709,13 +724,24 @@ namespace HSE.EditorTools
             probeGo.transform.SetParent(p, false);
             probeGo.transform.position = new Vector3(0, 1.4f, 0);
             var probe = probeGo.AddComponent<ReflectionProbe>();
-            probe.mode = ReflectionProbeMode.Realtime;
-            probe.refreshMode = ReflectionProbeRefreshMode.OnAwake;
-            probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.NoTimeSlicing;
+            probe.mode = ReflectionProbeMode.Baked; // baked with the lightmaps: no start-up hitch on Quest
             probe.size = new Vector3(RoomW, RoomH, RoomD);
             probe.center = new Vector3(0, 0.05f, 0);
             probe.boxProjection = true;
             probe.resolution = 128;
+
+            // Light probes: the baked lights also reach moving things (patient, hands, PDA, tubes), which Quest's
+            // URP settings otherwise light only with the sun and the ambient colour.
+            var probesGo = new GameObject("LightProbes");
+            probesGo.transform.SetParent(p, false);
+            var probes = new List<Vector3>();
+            for (float x = -RoomW / 2 + 0.3f; x <= RoomW / 2 - 0.3f + 1e-3f; x += (RoomW - 0.6f) / 6f)
+            for (float z = -RoomD / 2 + 0.3f; z <= RoomD / 2 - 0.3f + 1e-3f; z += (RoomD - 0.6f) / 5f)
+            foreach (var y in new[] { 0.3f, 0.85f, 1.4f, 2.2f })
+                probes.Add(new Vector3(x, y, z));
+            probesGo.AddComponent<LightProbeGroup>().probePositions = probes.ToArray();
+
+            new GameObject("QuestFoveation").AddComponent<QuestFoveation>().transform.SetParent(p, false);
         }
 
         static void PointLight(Transform p, string n, Vector3 pos, float intensity, float range)
@@ -742,6 +768,41 @@ namespace HSE.EditorTools
             var rig = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
             rig.transform.position = new Vector3(-2.0f, 0, -1.7f);
             rig.transform.rotation = Quaternion.Euler(0, 35, 0);
+            AddControllerHands(rig.transform);
+        }
+
+        /// <summary>
+        /// Hands instead of controller models when playing with controllers. Prefers the animated Oculus custom hands
+        /// (Assets/HSE/ThirdParty/OculusHands, the same hands as TedasVR: proper grip/pinch/point poses), otherwise the
+        /// XR Hands sample hands with procedural finger curl. Also hides the template's button call-outs.
+        /// </summary>
+        static void AddControllerHands(Transform rig)
+        {
+            foreach (var t in rig.GetComponentsInChildren<Transform>(true))
+                if (t.name.StartsWith("Affordance Callouts")) t.gameObject.SetActive(false);
+
+            const string oculus = "Assets/HSE/ThirdParty/OculusHands/Models/";
+            var animated = new[] { AssetDatabase.LoadAssetAtPath<GameObject>(oculus + "l_hand_skeletal_lowres.fbx"), AssetDatabase.LoadAssetAtPath<GameObject>(oculus + "r_hand_skeletal_lowres.fbx") };
+            var animators = new[] { AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(oculus + "LeftHandAnimator.controller"), AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(oculus + "RightHandAnimator.controller") };
+            bool useAnimated = animated[0] && animated[1] && animators[0] && animators[1];
+
+            const string dir = "Assets/Samples/XR Hands/1.8.1/HandVisualizer/Models/";
+            var models = new[] { AssetDatabase.LoadAssetAtPath<GameObject>(dir + "LeftHand.fbx"), AssetDatabase.LoadAssetAtPath<GameObject>(dir + "RightHand.fbx") };
+            if (!useAnimated && (!models[0] || !models[1]))
+            {
+                Debug.LogWarning("[HSE] No hand models found; controllers keep their own models.");
+                return;
+            }
+            var names = new[] { "Left Controller", "Right Controller" };
+            for (int i = 0; i < 2; i++)
+            {
+                var controller = System.Linq.Enumerable.FirstOrDefault(rig.GetComponentsInChildren<Transform>(true), t => t.name == names[i]);
+                if (!controller) { Debug.LogWarning("[HSE] " + names[i] + " not found in the XR rig."); continue; }
+                var presence = controller.GetComponent<HSE.Training.ControllerHandPresence>();
+                if (!presence) presence = controller.gameObject.AddComponent<HSE.Training.ControllerHandPresence>();
+                if (useAnimated) presence.ConfigureAnimated(i == 0, animated[i], animators[i], M("Skin"));
+                else presence.Configure(i == 0, models[i], M("Skin"));
+            }
         }
 
         static void AddTeleportArea(GameObject floor)
@@ -841,14 +902,24 @@ namespace HSE.EditorTools
 
             // CC0 detail textures from Poly Haven (Assets/HSE/ThirdParty/PolyHaven). Skipped if the files are absent.
             const string ph = "Assets/HSE/ThirdParty/PolyHaven/";
-            Detail("Floor", ph + "interior_tiles/interior_tiles_diff_1k.jpg", ph + "interior_tiles/interior_tiles_nor_gl_1k.jpg", new Vector2((RoomW + 0.2f) / 1.9f, (RoomD + 0.2f) / 1.9f), Color.white, 0.6f, 0.55f);
-            Detail("WoodLight", ph + "oak_veneer_01/oak_veneer_01_diff_1k.jpg", ph + "oak_veneer_01/oak_veneer_01_nor_gl_1k.jpg", new Vector2(0.8f, 0.8f), new Color(1f, 0.97f, 0.92f), 0.5f, 0.35f);
-            Detail("Door", ph + "oak_veneer_01/oak_veneer_01_diff_1k.jpg", ph + "oak_veneer_01/oak_veneer_01_nor_gl_1k.jpg", new Vector2(1f, 1f), new Color(0.85f, 0.78f, 0.7f), 0.5f, 0.3f);
-            Detail("Tile", ph + "long_white_tiles/long_white_tiles_diff_1k.jpg", ph + "long_white_tiles/long_white_tiles_nor_gl_1k.jpg", new Vector2(0.6f, 0.6f), Color.white, 1f, 0.6f);
-            Detail("Wall", null, ph + "ceiling_interior/ceiling_interior_nor_gl_1k.jpg", new Vector2(3f, 1.5f), default, 0.25f, -1);
-            Detail("Wainscot", null, ph + "ceiling_interior/ceiling_interior_nor_gl_1k.jpg", new Vector2(3f, 0.5f), default, 0.2f, -1);
-            foreach (var up in new[] { "UpholsteryBlue", "UpholsteryTeal", "UpholsteryTealLight", "Mattress" })
-                Detail(up, null, ph + "fabric_leather_02/fabric_leather_02_nor_gl_1k.jpg", new Vector2(3f, 3f), default, 0.6f, -1);
+            // 2K sets. Floor/ceiling/walls are Unity boxes (UV 0..1 per face), the Blender models are box-projected
+            // at 1 UV unit per metre, so model tiling below is "repeats per metre".
+            Detail("Floor", ph + "laminate_floor_02/laminate_floor_02_diff_2k.jpg", ph + "laminate_floor_02/laminate_floor_02_nor_gl_2k.jpg",
+                new Vector2((RoomW + 0.2f) / 1.6f, (RoomD + 0.2f) / 1.6f), new Color(0.95f, 0.9f, 0.86f), 0.7f, 0.5f);
+            Detail("Ceiling", ph + "ceiling_interior/ceiling_interior_diff_2k.jpg", ph + "ceiling_interior/ceiling_interior_nor_gl_2k.jpg",
+                new Vector2((RoomW + 0.2f) / 1.2f, (RoomD + 0.2f) / 1.2f), Color.white, 0.6f, 0.1f);
+            Detail("WoodLight", ph + "oak_veneer_01/oak_veneer_01_diff_2k.jpg", ph + "oak_veneer_01/oak_veneer_01_nor_gl_2k.jpg", new Vector2(0.8f, 0.8f), new Color(1f, 0.97f, 0.92f), 0.5f, 0.4f);
+            Detail("Door", ph + "oak_veneer_01/oak_veneer_01_diff_2k.jpg", ph + "oak_veneer_01/oak_veneer_01_nor_gl_2k.jpg", new Vector2(1f, 1f), new Color(0.85f, 0.78f, 0.7f), 0.5f, 0.35f);
+            Detail("Tile", ph + "long_white_tiles/long_white_tiles_diff_2k.jpg", ph + "long_white_tiles/long_white_tiles_nor_gl_2k.jpg", new Vector2(0.6f, 0.6f), Color.white, 1f, 0.65f);
+            // Painted plaster: only the surface relief, the paint colour stays flat.
+            Detail("Wall", null, ph + "plastered_wall_04/plastered_wall_04_nor_gl_2k.jpg", new Vector2(3f, 1.5f), default, 0.35f, 0.18f);
+            Detail("Wainscot", null, ph + "plastered_wall_04/plastered_wall_04_nor_gl_2k.jpg", new Vector2(3f, 0.5f), default, 0.3f, -1);
+            // Woven cotton for the bedding, gown and curtains; leather grain for the upholstery.
+            foreach (var cloth in new[] { "Sheet", "Blanket", "Gown", "Curtain", "Mattress" })
+                Detail(cloth, null, ph + "cotton_jersey/cotton_jersey_nor_gl_2k.jpg", new Vector2(6f, 6f), default, 0.8f, -1);
+            foreach (var up in new[] { "UpholsteryBlue", "UpholsteryTeal", "UpholsteryTealLight" })
+                Detail(up, null, ph + "leather_white/leather_white_nor_gl_2k.jpg", new Vector2(3f, 3f), default, 0.7f, 0.35f);
+            Detail("Rubber", null, ph + "fabric_leather_02/fabric_leather_02_nor_gl_2k.jpg", new Vector2(8f, 8f), default, 0.4f, -1);
         }
 
         /// <summary>Adds a diffuse and/or normal map to an existing material. tint/smoothness are applied only when given.</summary>
@@ -884,11 +955,11 @@ namespace HSE.EditorTools
         {
             if (!(AssetImporter.GetAtPath(path) is TextureImporter imp)) return null;
             var wanted = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
-            if (imp.textureType != wanted || imp.maxTextureSize != 1024)
+            if (imp.textureType != wanted || imp.maxTextureSize != 2048)
             {
                 imp.textureType = wanted;
-                imp.maxTextureSize = 1024;
-                imp.anisoLevel = 4;
+                imp.maxTextureSize = 2048; // 2K source; Quest gets ASTC-compressed mips
+                imp.anisoLevel = 8;
                 imp.SaveAndReimport();
             }
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
@@ -1013,7 +1084,7 @@ namespace HSE.EditorTools
                 imp.filterMode = filter;
                 imp.wrapMode = wrap;
                 imp.mipmapEnabled = filter != FilterMode.Point;
-                imp.anisoLevel = 4;
+                imp.anisoLevel = 8;
                 imp.SaveAndReimport();
             }
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
@@ -1086,7 +1157,9 @@ namespace HSE.EditorTools
                 imp.SaveAndReimport();
             }
             var m = LoadOrCreate("Wheelchair");
-            m.SetTexture("_BaseMap", LoadTexture(dir + "textures/wheelchair_01_diff_1k.jpg", false));
+            m.SetTexture("_BaseMap", LoadTexture(dir + "textures/wheelchair_01_diff_2k.jpg", false));
+            var wheelNormal = LoadTexture(dir + "textures/wheelchair_01_nor_gl_2k.exr", true);
+            if (wheelNormal) { m.SetTexture("_BumpMap", wheelNormal); m.EnableKeyword("_NORMALMAP"); }
             m.SetColor("_BaseColor", Color.white);
             m.SetFloat("_Metallic", 0.35f);
             m.SetFloat("_Smoothness", 0.45f);
