@@ -724,13 +724,24 @@ namespace HSE.EditorTools
             probeGo.transform.SetParent(p, false);
             probeGo.transform.position = new Vector3(0, 1.4f, 0);
             var probe = probeGo.AddComponent<ReflectionProbe>();
-            probe.mode = ReflectionProbeMode.Realtime;
-            probe.refreshMode = ReflectionProbeRefreshMode.OnAwake;
-            probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.NoTimeSlicing;
+            probe.mode = ReflectionProbeMode.Baked; // baked with the lightmaps: no start-up hitch on Quest
             probe.size = new Vector3(RoomW, RoomH, RoomD);
             probe.center = new Vector3(0, 0.05f, 0);
             probe.boxProjection = true;
             probe.resolution = 128;
+
+            // Light probes: the baked lights also reach moving things (patient, hands, PDA, tubes), which Quest's
+            // URP settings otherwise light only with the sun and the ambient colour.
+            var probesGo = new GameObject("LightProbes");
+            probesGo.transform.SetParent(p, false);
+            var probes = new List<Vector3>();
+            for (float x = -RoomW / 2 + 0.3f; x <= RoomW / 2 - 0.3f + 1e-3f; x += (RoomW - 0.6f) / 6f)
+            for (float z = -RoomD / 2 + 0.3f; z <= RoomD / 2 - 0.3f + 1e-3f; z += (RoomD - 0.6f) / 5f)
+            foreach (var y in new[] { 0.3f, 0.85f, 1.4f, 2.2f })
+                probes.Add(new Vector3(x, y, z));
+            probesGo.AddComponent<LightProbeGroup>().probePositions = probes.ToArray();
+
+            new GameObject("QuestFoveation").AddComponent<QuestFoveation>().transform.SetParent(p, false);
         }
 
         static void PointLight(Transform p, string n, Vector3 pos, float intensity, float range)

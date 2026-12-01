@@ -55,7 +55,17 @@ namespace HSE.EditorTools
             }
             settings.bakedGI = true;
             settings.realtimeGI = false;
-            settings.lightmapResolution = 12;
+            // Quest-friendly but clean: 20 texels/m in 2K atlases, non-directional (cheapest to sample),
+            // two bounces, sun = realtime direct + baked indirect ("Baked Indirect").
+            settings.lightmapResolution = 20;
+            settings.lightmapMaxSize = 2048;
+            settings.directionalityMode = LightmapsMode.NonDirectional;
+            settings.mixedBakeMode = MixedLightingMode.IndirectOnly;
+            settings.maxBounces = 2;
+            settings.lightmapPadding = 4;
+            settings.lightmapCompression = LightmapCompression.NormalQuality;
+            settings.ao = true;
+            settings.aoMaxDistance = 0.6f;
             Lightmapping.BakeAsync();
             Debug.Log("[HSE] Lightmap bake started (see the progress bar at the bottom right). Save the scene when it finishes.");
         }
