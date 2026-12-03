@@ -75,19 +75,24 @@ Other patterns: Observer (runner events, `ScenarioSignal`), Composite (`Composit
 
 ## The training scenario in this project
 
-`HSE > Setup Scenario` builds "Blood Collection and Lab Request" in the patient room. It starts when the trainee picks English or Turkish on the panel at the entrance. A bobbing arrow with a short prompt sits above the current target, and a direction arrow appears in front of the trainee while the target is out of view (`ScenarioGuide`). Step text is localised through `HSE.Localization.Loc` with keys `step.<id>.title|instr|cue`; the step's own fields are the English fallback.
+`HSE > Advanced > Setup Scenario` builds "Blood Collection and Lab Request" in the patient room. It starts when the trainee picks English or Turkish on the panel at the entrance. A bobbing arrow with a short prompt sits above the current target, and a direction arrow appears in front of the trainee while the target is out of view (`ScenarioGuide`). Step text is localised through `HSE.Localization.Loc` with keys `step.<id>.title|instr|cue`; the step's own fields are the English fallback.
 
-| # | Step | Type | Highlight |
-|---|---|---|---|
-| 1 | Pick up the PDA | `GrabStep` | PDA |
-| 2 | Go to the bedside | `ReachLocationStep` | bed (hint) |
-| 3 | Scan the wristband | `ScanWristbandStep`; a wrong code or wrong patient is a mistake | wristband + QR |
-| 4 | Confirm identity on the PDA | `ConfirmIdentityStep` | PDA |
-| 5 | Hand hygiene, then gloves | `CompositeStep` (in sequence) of two `InteractStep`s | dispenser, then glove box |
-| 6 | Blood pressure: cuff on the arm, NIBP START on the monitor, record on the PDA | `CompositeStep` (in sequence) of `ApplyCuffStep`, `MeasureBloodPressureStep` (start without the cuff is a mistake), `RecordVitalsStep` | cuff, then monitor button, then PDA |
-| 7 | Send the lab request | `SubmitLabOrderStep`; an order that doesn't match the physician's is a mistake | PDA |
-| + | Check the care board | optional `InteractStep` (hover) | none |
-| + | Check the monitor | optional `InteractStep` (hover) | none |
+| # | Step | Type |
+|---|---|---|
+| 1 | Hand hygiene, then gloves | `CompositeStep` of two `InteractStep`s |
+| 2 | Take the PDA | `GrabStep` |
+| 3 | Go to the patient | `ReachLocationStep` |
+| 4 | Introduce yourself | `GreetingStep` |
+| 5 | Scan the wristband | `ScanWristbandStep`; a wrong code or wrong patient is a mistake |
+| 6 | Confirm identity on the PDA | `ConfirmIdentityStep` |
+| 7 | Blood pressure: cuff, NIBP START, record on the PDA | `CompositeStep` of `ApplyCuffStep`, `MeasureBloodPressureStep`, `RecordVitalsStep` |
+| 8 | Take the blood sample | `CompositeStep` of `ConsentStep`, `ProcedureStep`s and `FillTubesStep` |
+| 9 | Label the specimens | `CompositeStep` of `ScanWristbandStep`, `ProcedureStep` and `SpecimenGuideStep` |
+| 10 | Document the collection | `ProcedureStep` |
+| 11 | Send the lab request | `SubmitLabOrderStep`; an order that doesn't match the physician's is a mistake |
+| 12 | Send the specimen | `CompositeStep` of `ProcedureStep`s and `SpecimenGuideStep`s |
+| + | Check the care board | optional `InteractStep` (hover) |
+| + | Check the monitor | optional `InteractStep` (hover) |
 
 ## Tests
 

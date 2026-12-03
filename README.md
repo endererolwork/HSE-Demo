@@ -1,26 +1,64 @@
-# HSE Demo - VR Nurse Training (Meta Quest 3)
+# HSE Demo: VR Nurse Training
 
-Blood collection and lab request training in a hospital room, built with Unity 6.3, URP and XR Interaction Toolkit (hands or controllers).
+**A nurse takes a blood sample, from washing their hands to sending the tubes to the lab. One wrong label or a missed ID check can harm a patient, so the trainee practises it here first.**
 
-## Scenario (all steps mandatory, in order, following the GDD)
-1. Hand hygiene, then gloves (hands turn into nitrile gloves)
-2. Take the PDA, go to the patient, introduce yourself (the patient states name and DOB)
-3. Scan the QR wristband and confirm identity on the PDA
-4. Blood pressure: cuff on the arm, NIBP START on the monitor, record on the PDA
-5. Blood draw: explain and get consent, tourniquet, alcohol swab, needle at 15-30 degrees, fill the ordered tubes, release tourniquet, withdraw, sharps box, gauze
-6. Labelling: scan the wristband again, print labels on the PDA, stick each label on its tube
-7. Documentation: blood collection record on the PDA (site, tolerance, tubes, vitals)
-8. Lab request on the PDA (tests must match the physician's order); the request slip prints
-9. Dispatch: tubes and slip into the specimen bag, seal, scan the bag, send by pneumatic tube; results arrive after dispatch
+HSE Demo is a VR training simulator for **Meta Quest 3**, built with **Unity 6.3, URP and the XR Interaction Toolkit**. The trainee works through the whole procedure in a hospital room with controllers or bare hands, is guided step by step, and gets a scored report at the end.
 
-Instructor variants on the entrance panel: Standard, Wrong wristband (report the ID mismatch), Critical BP (escalate before recording), Consent refused (stop, document, notify - ends the scenario early). The results screen shows the GDD's nine scoring categories.
-Five fictional patients (Peter Glynne, Ender Erol, Ali Erol, Margaret Hughes, Samuel Okafor), each with their own vitals, care board, physician orders, lab results and an "AI assistant" comment. Press **Next patient** at the end to play again with another patient. English by default, Turkish selectable at the entrance.
+`Unity 6.3` · `C#` · `URP` · `XR Interaction Toolkit` · `OpenXR` · `Hand tracking` · `Meta Quest 3` · `Blender`
 
-## Features
-- Task system with guidance arrows and [PrismFX Highlight](https://github.com/endererolwork/PrismVFX-Highlight) (see `Assets/HSE/Scenario/README.md`, SOLID design, PlayMode tests)
-- PDA app: patient details, orders, vitals charts, lab results
-- Live bedside monitor, lab report panel with normal / borderline / high / low / critical flags
-- Furniture and PDA modelled in Blender from scripts in `Tools/Blender`; CC0 textures from Poly Haven
+## Highlights
+- **Full procedure.** 12 mandatory steps in order, many with sub-steps. Two optional observations give bonus points.
+- **Working PDA.** Scans the QR wristband, shows patient details, orders and vitals charts, records the procedure, prints labels and sends the lab request.
+- **Real decisions.** Instructor variants: wrong wristband, critical blood pressure, and a patient who refuses consent. Continuing as if nothing happened is a mistake.
+- **Five fictional patients.** Picked at random, each with their own vitals, physician orders and lab results.
+- **Guidance and feedback.** Objects to use are highlighted, arrows show the way, and mistakes flash red. Results are logged as JSON and CSV for the instructor.
+- **English and Turkish.** Chosen on the panel at the entrance.
 
-## Run
-Open `Assets/HSE/Scenes/PatientRoom.unity` and press Play (an outdated scene rebuilds itself). Menu **HSE > Build Patient Room Scene** rebuilds it manually.
+## The scenario
+1. **Hygiene:** hand rub, then gloves
+2. **Identity:** take the PDA, introduce yourself, scan the QR wristband and confirm the patient
+3. **Blood pressure:** cuff on the arm, start the monitor, record the values
+4. **Blood draw:** consent, tourniquet, swab, needle at 15 to 30 degrees, fill the ordered tubes, release the tourniquet, withdraw, sharps box, gauze
+5. **Labelling:** scan the wristband again, print the labels, put each one on its tube
+6. **Documentation and lab request:** record the collection, then order exactly the tests the physician asked for
+7. **Dispatch:** tubes and request slip into the bag, scan it, send it by pneumatic tube
+
+After dispatch the lab report arrives with normal, borderline, high, low and critical flags and a rule-based comment. The results screen scores nine categories, and **Next patient** starts again with someone else.
+
+## Architecture
+The scenario system is a small framework of its own. The core has no dependency on the game or on the highlight effects.
+
+```mermaid
+flowchart LR
+  Game[Gameplay: PDA, scanner, XR interactables] -- events / signals --> Step[ScenarioStep]
+  Runner[ScenarioRunner] -- Begin / Abort --> Step
+  Step -- Completed / MistakeMade --> Runner
+  Step -- Show / Hide / Flash --> IHL[IHighlightService]
+  IHL -. implemented by .-> Prism[PrismHighlightService]
+  Runner -- records --> Report[ScenarioReport]
+  Report -- uses --> Policy[IScoringPolicy]
+  Runner -- events --> UI[Checklist and results]
+```
+
+- **Open/closed:** a new task is a new `ScenarioStep` subclass. The runner, the report and the UI stay unchanged.
+- **Composite:** `CompositeStep` is a step made of steps, so the runner treats a multi-part blood draw like any other step.
+- **Dependency inversion:** steps call `IHighlightService`; one adapter plugs in [PrismFX Highlight](https://github.com/endererolwork/PrismVFX-Highlight), my own URP highlight package.
+- **Tests:** 12 PlayMode tests cover ordering, mistakes, scoring, composites, skip and restart.
+
+Details and how to write a step: [Scenario system](Assets/HSE/Scenario/README.md)
+
+## Built from code
+- The room is generated by an editor script: **HSE > Build Patient Room Scene**.
+- Furniture and the PDA are modelled by Blender Python scripts in [`Tools/Blender`](Tools/Blender). Surface textures are CC0 from Poly Haven.
+- Most procedure sounds are synthesised in C#.
+- For Quest: baked lighting, light probes, baked reflections and foveated rendering.
+
+## Run it
+1. Install **Unity 6000.3.19f1** with Android Build Support, and Git LFS.
+2. Clone the repository and open it in Unity. The packages install by themselves.
+3. Open `Assets/HSE/Scenes/PatientRoom.unity` and press **Play** with a headset connected, or build for Android and install on a Quest 3.
+
+The rigged patient bodies (Mixamo) and the Oculus hand models are not in this public repository because of their licences. Without them the project uses a simpler patient figure and the XR Hands models.
+
+## Note
+This is a training demo with fictional patients. It does not replace clinical training or local procedures.
